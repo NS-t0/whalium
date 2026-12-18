@@ -4,220 +4,362 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Whalium, la baleine de bureau</title>
-<meta name="description" content="Une petite baleine en pixel art qui nage sur ton bureau Windows. Elle trie tes tâches, lance des pomodoros, te rappelle des choses, et inonde ton écran quand tu le lui demandes.">
-<meta name="theme-color" content="#0F3A5C">
+<meta name="description" content="Whalium est une petite baleine en pixel art qui nage sur ton bureau Windows. Elle trie tes tâches, tient ton agenda, joue avec toi et peut avoir un cerveau qui tourne sur ton PC.">
 <link rel="icon" href="icone.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;600&family=Pixelify+Sans:wght@500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/lenis@1.3.26/dist/lenis.css">
 <style>
+  @font-face {
+    font-family: "Liquify";
+    src: url("fonts/liquify-demo.otf") format("opentype");
+    font-display: swap;
+  }
+
   :root {
-    --surface: #0F3A5C;
-    --abysse: #071A2C;
-    --fosse: #0E2A44;
-    --courant: #28557D;
+    --lagon: #2F93BD;
+    --abysse: #040D19;
+    --fosse: #0B2440;
+    --courant: #24577F;
     --ecume: #E4F2FA;
-    --brume: #8FB0C8;
+    --brume: #9DBDD3;
     --lumiere: #5EE6D0;
     --or: #FFD36E;
-    --pixel: "Pixelify Sans", system-ui, sans-serif;
-    --texte: "Lexend", system-ui, sans-serif;
+    --krill: #FF8FA3;
+    --p: 0;              /* profondeur de 0 (surface) à 1 (fond), pilotée par le défilement */
+    --barre: 4.5rem;
+    --liquide: "Liquify", "Lexend", system-ui, sans-serif;
   }
+
   * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; }
+  html { scroll-padding-top: var(--barre); }
   body {
     margin: 0;
+    font-family: "Lexend", "Segoe UI", system-ui, sans-serif;
+    font-weight: 300;
+    font-size: 1.0625rem;
+    line-height: 1.65;
     color: var(--ecume);
-    font: 300 1.0625rem/1.65 var(--texte);
-    /* la page est une plongée : plus on descend, plus c'est sombre */
-    background: linear-gradient(180deg, var(--surface) 0, #0B2B47 900px, var(--abysse) 2200px, #030C16 100%) var(--abysse);
-    min-height: 100vh;
+    background: var(--abysse);
+    -webkit-font-smoothing: antialiased;
   }
-  a { color: var(--lumiere); text-underline-offset: 0.2em; }
-  a:focus-visible, button:focus-visible, summary:focus-visible, canvas:focus-visible {
-    outline: 3px solid var(--or); outline-offset: 4px; border-radius: 4px;
-  }
-  strong, b { font-weight: 600; }
-  .page { max-width: 64rem; margin: 0 auto; padding: 0 1.5rem 0 4.5rem; }
+  a { color: var(--lumiere); }
+  :focus-visible { outline: 3px solid var(--or); outline-offset: 3px; border-radius: 4px; }
+  h1, h2, .liquide { font-family: var(--liquide); font-weight: 400; letter-spacing: 0.01em; }
+  h3 { font-weight: 600; font-size: 1.05rem; margin: 0 0 0.3rem; color: var(--ecume); }
+  p { margin: 0 0 1rem; }
 
-  /* ---------- jauge de profondeur */
-  .jauge {
-    position: fixed; left: 1.25rem; top: 12vh; bottom: 12vh; width: 2rem; z-index: 5;
-    font: 500 0.75rem/1 var(--pixel); color: var(--brume);
+  /* ---------- l'eau : la couleur fonce avec la profondeur */
+  .eau {
+    position: fixed; inset: 0; z-index: -2;
+    background:
+      radial-gradient(120% 60% at 50% -10%, rgba(190, 240, 255, calc(0.35 - var(--p) * 0.6)), transparent 60%),
+      linear-gradient(180deg,
+        color-mix(in oklab, var(--lagon) calc(100% - var(--p) * 160%), var(--fosse)) 0%,
+        color-mix(in oklab, var(--fosse) calc(100% - var(--p) * 100%), var(--abysse)) 100%);
   }
-  .jauge::before { content: ""; position: absolute; left: 0.45rem; top: 0; bottom: 0; width: 2px; background: var(--courant); }
-  .jauge span { position: absolute; left: 0; padding-left: 1.2rem; transform: translateY(-50%); white-space: nowrap; }
-  .jauge span::before { content: ""; position: absolute; left: 0.2rem; top: 50%; width: 0.55rem; height: 2px; background: var(--courant); }
-  .jauge .curseur { color: var(--lumiere); font-size: 0.85rem; }
-  .jauge .curseur::before { left: 0.05rem; width: 0.85rem; height: 0.85rem; margin-top: -0.43rem; border-radius: 50%; background: var(--lumiere); box-shadow: 0 0 0.8rem var(--lumiere); }
+  .rayons {
+    position: fixed; inset: 0; z-index: -1; pointer-events: none;
+    opacity: calc(0.55 - var(--p) * 1.6);
+    background: repeating-conic-gradient(from 172deg at 50% -30%,
+      rgba(220, 248, 255, 0.10) 0deg 2deg, transparent 2deg 7deg);
+    mask-image: linear-gradient(180deg, #000 0%, transparent 75%);
+  }
+  #neige { position: fixed; inset: 0; z-index: -1; pointer-events: none; }
+
+  /* ---------- tableau de bord du sous-marin */
+  .bord {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 20;
+    height: var(--barre);
+    display: flex; align-items: center; gap: 1.5rem;
+    padding: 0 clamp(1rem, 3vw, 2.5rem);
+    background: rgba(4, 18, 34, 0.55);
+    backdrop-filter: blur(14px) saturate(1.3);
+    -webkit-backdrop-filter: blur(14px) saturate(1.3);
+    border-bottom: 1px solid rgba(94, 230, 208, 0.18);
+  }
+  .marque {
+    font-family: var(--liquide); font-size: 1.9rem; line-height: 1; color: var(--lumiere);
+    text-decoration: none; display: flex; align-items: center; gap: 0.6rem; flex: none;
+  }
+  .marque img { width: 30px; height: 30px; image-rendering: pixelated; }
+  .rubriques { position: relative; display: flex; gap: 0.25rem; margin: 0 auto; padding: 0; list-style: none; }
+  .rubriques a {
+    position: relative; z-index: 1; display: block;
+    font-family: var(--liquide); font-size: 1.25rem; line-height: 1;
+    padding: 0.65rem 0.9rem 0.7rem; border-radius: 999px;
+    color: var(--brume); text-decoration: none; transition: color 0.3s;
+  }
+  .rubriques a:hover { color: var(--ecume); }
+  .rubriques a[aria-current="true"] { color: #05202B; }
+  .sonar {
+    position: absolute; top: 0; left: 0; height: 100%; width: 0; border-radius: 999px;
+    background: var(--lumiere);
+    box-shadow: 0 0 18px rgba(94, 230, 208, 0.55), inset 0 -3px 0 rgba(0, 0, 0, 0.12);
+    transition: transform 0.55s cubic-bezier(.3, 1.4, .5, 1), width 0.55s cubic-bezier(.3, 1.4, .5, 1), opacity 0.3s;
+    opacity: 0;
+  }
+  .profondeur {
+    flex: none; text-align: right; line-height: 1.15; font-variant-numeric: tabular-nums;
+  }
+  .profondeur b { display: block; font-weight: 600; font-size: 1.05rem; color: var(--ecume); }
+  .profondeur small { font-size: 0.72rem; color: var(--brume); }
 
   /* ---------- surface */
-  .tete { padding: 4.5rem 0 0; }
-  h1 {
-    margin: 0; font: 700 clamp(4rem, 13vw, 8.5rem)/0.85 var(--pixel); letter-spacing: -0.02em;
+  .surface {
+    position: relative; min-height: 100svh;
+    display: grid; align-content: center;
+    padding: calc(var(--barre) + 2rem) clamp(1.25rem, 6vw, 6rem) 0;
+    overflow: hidden;
+  }
+  .surface h1 {
+    margin: 0; font-size: clamp(4.5rem, 15vw, 12.5rem); line-height: 0.85;
     color: var(--ecume);
+    text-shadow: 0 0.06em 0 rgba(4, 30, 52, 0.35);
   }
-  .accroche { font-size: clamp(1.15rem, 2.4vw, 1.4rem); line-height: 1.5; max-width: 33rem; margin: 1.25rem 0 0; color: var(--ecume); }
-  .action { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.5rem; margin-top: 2rem; }
-  .bouton {
-    display: inline-flex; align-items: center; gap: 0.7rem;
-    background: var(--or); color: #241800; text-decoration: none;
-    font: 700 1.2rem/1 var(--pixel); padding: 1rem 1.6rem; border-radius: 0.9rem;
-    transition: box-shadow 0.2s, transform 0.08s;
+  .accroche { max-width: 34rem; font-size: 1.2rem; margin: 1.4rem 0 2rem; color: #F2FAFF; }
+  .appel { display: flex; flex-wrap: wrap; align-items: center; gap: 1.25rem; }
+  .adopter {
+    display: inline-flex; flex-direction: column; align-items: flex-start;
+    padding: 0.85rem 1.6rem 0.8rem; border-radius: 1.4rem 1.4rem 1.4rem 0.4rem;
+    background: var(--or); color: #2A1B00; text-decoration: none;
+    box-shadow: 0 0.35rem 0 #C99A2E, 0 0.8rem 2rem rgba(255, 211, 110, 0.35);
+    transition: transform 0.2s, box-shadow 0.2s;
   }
-  .bouton:hover { box-shadow: 0 0 1.6rem 0.2rem rgba(255, 211, 110, 0.35); }
-  .bouton:active { transform: translateY(2px); }
-  .bouton svg { width: 1.2rem; height: 1.2rem; }
-  .precision { margin: 0; color: var(--brume); font-size: 0.95rem; line-height: 1.5; }
+  .adopter:hover { transform: translateY(-2px); box-shadow: 0 0.5rem 0 #C99A2E, 0 1rem 2.4rem rgba(255, 211, 110, 0.45); }
+  .adopter:active { transform: translateY(3px); box-shadow: 0 0.1rem 0 #C99A2E; }
+  .adopter .liquide { font-size: 1.7rem; line-height: 1.05; }
+  .adopter small { font-size: 0.8rem; font-weight: 400; opacity: 0.85; }
+  .appel p { margin: 0; font-size: 0.85rem; color: #D5EBF7; line-height: 1.5; }
 
-  /* la mer, où la baleine nage pour de vrai */
-  .mer { position: relative; height: 15rem; margin: 2.5rem -1.5rem 0 -4.5rem; }
-  #vagues { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-  #baleine { position: absolute; left: 0; top: 0; cursor: pointer; image-rendering: pixelated; }
-  .couleurs { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0.5rem 0 0; }
-  .couleurs > span { color: var(--brume); font-size: 0.95rem; margin-right: 0.4rem; }
-  .pastille {
-    width: 2rem; height: 2rem; border-radius: 50%; border: 2px solid rgba(228, 242, 250, 0.25);
-    background: var(--c); cursor: pointer; padding: 0;
+  .scene { position: relative; height: clamp(13rem, 30vh, 18rem); margin-top: 2rem; margin-inline: calc(-1 * clamp(1.25rem, 6vw, 6rem)); }
+  .scene canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #grande { cursor: pointer; }
+  .couleurs { position: absolute; left: clamp(1.25rem, 6vw, 6rem); bottom: 1.2rem; display: flex; align-items: center; gap: 0.5rem; font-size: 0.8rem; color: var(--brume); z-index: 2; }
+  .couleurs button {
+    width: 1.6rem; height: 1.6rem; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.35);
+    cursor: pointer; padding: 0; transition: transform 0.2s;
   }
-  .pastille[aria-pressed="true"] { border-color: var(--ecume); box-shadow: 0 0 0 3px var(--abysse), 0 0 0 5px var(--lumiere); }
-  .pastille.dore { background: radial-gradient(circle at 35% 30%, #FFF1B8 0 18%, #D29A1A 45%, #8C6209); }
-
-  /* la bulle, la même que dans l'appli */
+  .couleurs button[aria-pressed="true"] { border-color: #fff; transform: scale(1.18); }
   .bulle {
-    position: absolute; z-index: 3; max-width: 16rem;
-    background: var(--fosse); color: var(--ecume);
-    border: 2px solid var(--lumiere); border-radius: 1rem;
-    box-shadow: 0 0 0 4px rgba(28, 74, 99, 0.7);
-    padding: 0.65rem 0.95rem 0.65rem 1.2rem; font-size: 0.95rem; line-height: 1.45;
-    opacity: 0; transition: opacity 0.2s; pointer-events: none;
+    position: absolute; z-index: 3; max-width: 15rem; padding: 0.55rem 0.85rem;
+    background: #0E2A44; color: var(--ecume); font-size: 0.85rem; line-height: 1.4;
+    border: 2px solid var(--lumiere); border-radius: 0.9rem;
+    box-shadow: 0 0 14px rgba(94, 230, 208, 0.35);
+    opacity: 0; transform: translateY(6px); transition: opacity 0.25s, transform 0.25s; pointer-events: none;
   }
-  .bulle.visible { opacity: 1; }
-  .bulle::before, .bulle::after {
-    content: ""; position: absolute; left: var(--q, 50%); border-radius: 50%;
-    border: 2px solid var(--lumiere); background: var(--fosse);
+  .bulle.visible { opacity: 1; transform: none; }
+  .bulle::after {
+    content: ""; position: absolute; left: 50%; bottom: -0.75rem; width: 0.55rem; height: 0.55rem; margin-left: -0.3rem;
+    border: 2px solid var(--lumiere); border-radius: 50%; background: #0E2A44;
   }
-  .bulle::before { width: 0.75rem; height: 0.75rem; bottom: -1.15rem; margin-left: -0.37rem; }
-  .bulle::after { width: 0.5rem; height: 0.5rem; bottom: -1.85rem; margin-left: -0.25rem; }
-  .bulle i { position: absolute; width: 0.32rem; height: 0.32rem; top: 0.55rem; left: 0.6rem; border-radius: 50%; background: #7FA9C4; }
 
-  /* ---------- zones */
-  section { padding: 6rem 0 0; }
-  h2 { margin: 0 0 0.6rem; font: 700 clamp(2rem, 5vw, 3rem)/1.05 var(--pixel); color: var(--lumiere); }
-  .intro { margin: 0 0 2.5rem; max-width: 36rem; color: var(--brume); }
-  h3 { margin: 0; font: 600 1.05rem/1.35 var(--texte); color: var(--ecume); }
+  /* ---------- la baleine-guide qui plonge avec toi */
+  .guide {
+    position: fixed; right: clamp(0.75rem, 3vw, 2.5rem); bottom: 6vh; z-index: 15;
+    width: 120px; height: 100px;
+    opacity: 0; transform: translateY(30px); transition: opacity 0.5s, transform 0.5s;
+    pointer-events: none;
+  }
+  .guide.la { opacity: 1; transform: none; pointer-events: auto; }
+  .guide canvas { width: 120px; height: 100px; image-rendering: pixelated; cursor: pointer; }
+  .guide .bulle { right: 0.5rem; bottom: 100%; margin-bottom: 0.9rem; width: max-content; max-width: 14rem; }
+  .guide .bulle::after { left: auto; right: 2.4rem; }
 
-  .organiser { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 3rem; align-items: start; }
-  .liste { list-style: none; margin: 0; padding: 0; }
-  .liste li { padding: 1rem 0; border-top: 1px solid rgba(40, 85, 125, 0.7); }
-  .liste li:first-child { border-top: 0; padding-top: 0; }
-  .liste p { margin: 0.25rem 0 0; color: var(--brume); }
+  /* ---------- zones de plongée */
+  main > section {
+    position: relative;
+    padding: clamp(5rem, 12vh, 8rem) clamp(1.25rem, 6vw, 6rem);
+    max-width: 78rem;
+  }
+  .repere {
+    display: flex; align-items: baseline; gap: 0.9rem; margin-bottom: 0.5rem;
+    color: var(--lumiere); font-size: 0.9rem; font-variant-numeric: tabular-nums;
+  }
+  .repere::before { content: ""; width: 2.6rem; height: 2px; background: currentColor; opacity: 0.7; transform: translateY(-0.3em); }
+  main h2 { font-size: clamp(2.6rem, 6.5vw, 5rem); line-height: 0.95; margin: 0 0 1.2rem; color: var(--ecume); }
+  .intro { max-width: 40rem; font-size: 1.12rem; color: #D2E6F2; margin-bottom: 3rem; }
 
-  /* aperçu de la fenêtre « Mes tâches » */
-  .fenetre { margin: 0; background: var(--abysse); border: 1px solid var(--courant); border-radius: 0.6rem; overflow: hidden; box-shadow: 0 1.5rem 3rem rgba(0, 0, 0, 0.35); }
-  .fenetre-titre { display: flex; align-items: center; gap: 0.5rem; padding: 0.55rem 0.9rem; background: #061423; font-size: 0.8rem; color: var(--brume); }
-  .fenetre-titre img { width: 1rem; height: 1rem; image-rendering: pixelated; }
-  .fenetre-corps { padding: 1.1rem 1.2rem 1.3rem; font-size: 0.92rem; }
-  .fenetre-corps .t { font: 700 1.3rem/1 var(--pixel); color: var(--lumiere); margin: 0 0 0.7rem; }
-  .vrac { background: var(--fosse); border: 1px solid var(--courant); border-radius: 0.3rem; padding: 0.55rem 0.75rem; color: var(--brume); font-size: 0.85rem; line-height: 1.55; margin-bottom: 0.9rem; }
-  .conseil { color: var(--or); font-weight: 600; margin: 0 0 0.6rem; }
-  .groupe { color: var(--lumiere); font-weight: 600; font-size: 0.85rem; margin: 0.7rem 0 0.25rem; }
-  .ligne { display: grid; grid-template-columns: 1.2rem 1fr auto; gap: 0.5rem; padding: 0.35rem 0.5rem; background: var(--fosse); border-radius: 0.25rem; margin-top: 2px; }
-  .ligne::before { content: ""; width: 0.75rem; height: 0.75rem; border: 1.5px solid var(--brume); border-radius: 2px; margin-top: 0.35rem; }
-  .ligne small { color: var(--brume); font-size: 0.8rem; }
+  /* outils : liste en courant, et une vraie fenêtre de l'appli */
+  .outils { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(2rem, 5vw, 5rem); align-items: start; }
+  .courant { list-style: none; margin: 0; padding: 0 0 0 1.5rem; border-left: 2px dashed rgba(94, 230, 208, 0.35); }
+  .courant li { position: relative; margin-bottom: 1.6rem; }
+  .courant li::before {
+    content: ""; position: absolute; left: calc(-1.5rem - 7px); top: 0.45rem; width: 12px; height: 12px; border-radius: 50%;
+    background: var(--abysse); border: 2px solid var(--lumiere);
+  }
+  .courant p { margin: 0; color: var(--brume); }
+  .fenetre {
+    margin: 0; border-radius: 0.6rem; overflow: hidden; background: #0B1F33;
+    border: 1px solid #28557D; box-shadow: 0 2rem 4rem rgba(0, 0, 0, 0.4);
+    position: sticky; top: calc(var(--barre) + 2rem);
+    font-size: 0.88rem;
+  }
+  .fenetre-titre { display: flex; align-items: center; gap: 0.5rem; padding: 0.55rem 0.8rem; background: #071728; color: var(--brume); font-size: 0.78rem; }
+  .fenetre-titre img { width: 16px; height: 16px; image-rendering: pixelated; }
+  .fenetre-corps { padding: 1.1rem 1.2rem 1.3rem; }
+  .fenetre .t { font-weight: 600; font-size: 1.2rem; color: var(--lumiere); margin: 0 0 0.6rem; }
+  .vrac { background: #12304D; border: 1px solid #28557D; padding: 0.6rem 0.75rem; color: var(--ecume); margin-bottom: 0.8rem; border-radius: 0.25rem; line-height: 1.55; }
+  .conseil { color: var(--or); font-weight: 600; margin: 0 0 0.5rem; }
+  .groupe { color: var(--lumiere); font-weight: 600; font-size: 0.8rem; margin: 0.8rem 0 0.25rem; }
+  .ligne { display: flex; justify-content: space-between; gap: 1rem; padding: 0.35rem 0.6rem; background: #12304D; border-radius: 0.25rem; margin-top: 2px; }
+  .ligne small { color: var(--brume); }
 
-  .jouer { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 2.5rem 3rem; }
-  .jouer div { border-left: 2px solid var(--lumiere); padding-left: 1.1rem; }
-  .jouer p { margin: 0.35rem 0 0; color: var(--brume); }
+  /* sa vie : un banc de poissons, en quinconce */
+  .banc { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2.5rem 2rem; }
+  .banc > div { grid-column: span 2; padding-top: 1.2rem; border-top: 2px solid rgba(94, 230, 208, 0.25); }
+  .banc > div:nth-child(3n + 2) { transform: translateY(2.2rem); }
+  .banc > div:nth-child(3n + 3) { transform: translateY(4.4rem); }
+  .banc p { color: var(--brume); margin: 0; }
+  .banc h3 { color: var(--krill); }
+  .banc > div:nth-child(even) h3 { color: var(--or); }
+  .vie-bas { height: 4.4rem; }
 
-  .configs { overflow-x: auto; margin: 0 0 1.5rem; }
-  .configs table { width: 100%; min-width: 40rem; border-collapse: collapse; font-size: 0.95rem; }
-  .configs caption { text-align: left; color: var(--brume); font-size: 0.9rem; padding-bottom: 0.6rem; }
-  .configs th, .configs td { text-align: left; vertical-align: top; padding: 0.75rem 1rem 0.75rem 0; border-top: 1px solid rgba(40, 85, 125, 0.7); }
-  .configs thead th { border-top: 0; font: 700 1.05rem/1.25 var(--pixel); color: var(--ecume); padding-bottom: 0.9rem; }
-  .configs thead th:last-child { color: var(--lumiere); }
-  .configs tbody th { font-weight: 400; color: var(--brume); width: 11rem; }
-  .configs td { color: var(--ecume); }
-  .configs td:last-child { color: var(--lumiere); }
-  .note { max-width: 42rem; margin: 0 0 0.8rem; color: var(--brume); }
+  /* cerveau */
+  .cerveau { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); gap: clamp(2rem, 5vw, 5rem); align-items: center; }
+  .discussion { display: grid; gap: 0.8rem; }
+  .discussion p { margin: 0; padding: 0.75rem 1rem; border-radius: 1rem; max-width: 26rem; font-size: 0.95rem; }
+  .discussion .moi { justify-self: end; background: rgba(255, 211, 110, 0.14); border: 1px solid rgba(255, 211, 110, 0.4); border-bottom-right-radius: 0.3rem; }
+  .discussion .elle { background: rgba(94, 230, 208, 0.1); border: 1px solid rgba(94, 230, 208, 0.35); border-bottom-left-radius: 0.3rem; }
+  .discussion .qui { display: block; font-size: 0.72rem; font-weight: 600; opacity: 0.75; margin-bottom: 0.15rem; }
 
-  .etapes { list-style: none; margin: 0; padding: 0; counter-reset: e; max-width: 42rem; }
-  .etapes li { counter-increment: e; position: relative; padding: 0 0 2.2rem 4rem; }
+  /* configs : la fiche technique du sous-marin */
+  .fiche { overflow-x: auto; margin: 0 -0.5rem; padding: 0 0.5rem 0.5rem; }
+  .fiche table { width: 100%; min-width: 46rem; border-collapse: separate; border-spacing: 0.75rem 0; }
+  .fiche caption { text-align: left; color: var(--brume); font-size: 0.9rem; padding-bottom: 1rem; caption-side: top; }
+  .fiche th, .fiche td { text-align: left; vertical-align: top; padding: 0.85rem 1rem; font-size: 0.93rem; }
+  .fiche thead th { font-weight: 600; font-size: 1rem; padding-top: 1.2rem; border-radius: 0.8rem 0.8rem 0 0; }
+  .fiche thead th small { display: block; font-weight: 300; font-size: 0.8rem; color: var(--brume); margin-top: 0.15rem; }
+  .fiche tbody th { font-weight: 400; color: var(--brume); width: 11rem; }
+  .fiche td { border-top: 1px solid rgba(157, 189, 211, 0.15); }
+  .fiche .col-min { background: rgba(11, 36, 64, 0.55); }
+  .fiche .col-reco { background: rgba(94, 230, 208, 0.08); box-shadow: inset 2px 0 0 var(--lumiere), inset -2px 0 0 var(--lumiere); }
+  .fiche thead .col-reco { box-shadow: inset 2px 0 0 var(--lumiere), inset -2px 0 0 var(--lumiere), inset 0 2px 0 var(--lumiere); color: var(--lumiere); }
+  .fiche tbody tr:last-child .col-reco { box-shadow: inset 2px 0 0 var(--lumiere), inset -2px 0 0 var(--lumiere), inset 0 -2px 0 var(--lumiere); border-radius: 0 0 0.8rem 0.8rem; }
+  .fiche tbody tr:last-child .col-min { border-radius: 0 0 0.8rem 0.8rem; }
+  .note { max-width: 46rem; color: var(--brume); font-size: 0.93rem; margin-top: 1.5rem; }
+
+  /* installer */
+  .etapes { list-style: none; counter-reset: etape; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2rem; }
+  .etapes li { counter-increment: etape; position: relative; padding-top: 4.2rem; }
   .etapes li::before {
-    content: counter(e); position: absolute; left: 0; top: -0.2rem;
-    width: 2.6rem; height: 2.6rem; border-radius: 50%; border: 2px solid var(--lumiere);
-    display: grid; place-items: center; font: 700 1.3rem/1 var(--pixel); color: var(--lumiere);
+    content: counter(etape); position: absolute; top: 0; left: 0;
+    font-family: var(--liquide); font-size: 3.6rem; line-height: 1; color: var(--or);
   }
-  .etapes li:not(:last-child)::after { content: ""; position: absolute; left: 1.25rem; top: 2.8rem; bottom: 0.4rem; width: 2px; background: var(--courant); }
-  .etapes p { margin: 0.3rem 0 0; color: var(--brume); }
-  .attention { margin-top: 0.9rem; padding: 0.9rem 1.1rem; border-radius: 0.6rem; background: rgba(255, 211, 110, 0.08); border: 1px solid rgba(255, 211, 110, 0.35); }
-  .attention p { margin: 0; color: var(--ecume); }
-  .attention p + p { margin-top: 0.45rem; }
-  kbd { font: 600 0.85em var(--texte); color: var(--or); border: 1px solid rgba(255, 211, 110, 0.5); border-radius: 0.3rem; padding: 0.05rem 0.4rem; white-space: nowrap; }
+  .etapes p { color: var(--brume); margin: 0; }
+  .maj { margin-top: 4rem; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2rem; align-items: center; max-width: 52rem; }
+  .bulle-or {
+    position: relative; padding: 0.8rem 1.1rem; border-radius: 1rem; background: #0E2A44;
+    border: 2px solid var(--or); box-shadow: 0 0 22px rgba(255, 211, 110, 0.35); font-size: 0.92rem; line-height: 1.4;
+  }
+  .bulle-or span { display: block; color: var(--or); font-size: 0.8rem; margin-top: 0.2rem; }
+  .maj p { margin: 0; color: var(--brume); }
 
-  .maj { max-width: 40rem; }
-  .maj p { margin: 0 0 1rem; color: var(--brume); }
-  .bulle.demo { position: relative; display: inline-block; opacity: 1; max-width: 22rem; margin: 0.5rem 0 2.6rem; border-color: var(--or); --q: 2.5rem; }
-  .bulle.demo::before, .bulle.demo::after { border-color: var(--or); }
-  .bulle.demo span { display: block; margin-top: 0.3rem; color: var(--or); font-weight: 600; font-size: 0.85rem; }
+  /* questions */
+  .questions { max-width: 52rem; }
+  details { border-top: 1px solid rgba(157, 189, 211, 0.18); }
+  details:last-of-type { border-bottom: 1px solid rgba(157, 189, 211, 0.18); }
+  summary { cursor: pointer; padding: 1.1rem 2.5rem 1.1rem 0; font-weight: 400; font-size: 1.05rem; list-style: none; position: relative; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after {
+    content: ""; position: absolute; right: 0.4rem; top: 50%; width: 0.9rem; height: 0.9rem; margin-top: -0.45rem;
+    border-radius: 50%; border: 2px solid var(--lumiere); transition: background 0.25s, transform 0.25s;
+  }
+  details[open] summary::after { background: var(--lumiere); transform: scale(0.7); }
+  details p { color: var(--brume); padding-right: 2.5rem; }
 
-  .questions details { border-top: 1px solid rgba(40, 85, 125, 0.7); padding: 1rem 0; max-width: 42rem; }
-  .questions summary { cursor: pointer; font-weight: 400; color: var(--ecume); }
-  .questions summary::marker { color: var(--lumiere); }
-  .questions details p { margin: 0.5rem 0 0; color: var(--brume); }
+  footer { padding: 6rem clamp(1.25rem, 6vw, 6rem) 4rem; color: var(--brume); font-size: 0.9rem; }
+  footer .liquide { font-size: clamp(2.2rem, 5vw, 3.5rem); color: var(--ecume); margin-bottom: 0.6rem; line-height: 1; }
+  footer p { margin: 0 0 0.4rem; }
 
-  footer { padding: 7rem 0 3rem; color: var(--brume); font-size: 0.95rem; }
-  footer p { margin: 0.2rem 0; }
-
-  @media (max-width: 52rem) {
-    .page { padding: 0 1.25rem; }
-    .jauge { display: none; }
-    .mer { margin-left: -1.25rem; margin-right: -1.25rem; }
-    .organiser { grid-template-columns: minmax(0, 1fr); }
+  /* ---------- petits écrans */
+  @media (max-width: 62rem) {
+    :root { --barre: 7.2rem; }
+    .bord { flex-wrap: wrap; height: auto; min-height: var(--barre); padding-top: 0.7rem; padding-bottom: 0.4rem; row-gap: 0.4rem; }
+    .bord nav { order: 3; width: 100%; }
+    .rubriques { width: 100%; margin: 0; overflow-x: auto; scrollbar-width: none; padding-bottom: 0.3rem; scroll-behavior: smooth; }
+    .rubriques::-webkit-scrollbar { display: none; }
+    .rubriques a { white-space: nowrap; font-size: 1.05rem; padding: 0.55rem 0.8rem 0.6rem; }
+    .profondeur { margin-left: auto; }
+    .outils, .cerveau { grid-template-columns: minmax(0, 1fr); }
+    .fenetre { position: static; }
+    .banc { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .banc > div { grid-column: span 1; transform: none !important; }
+    .vie-bas { display: none; }
+    .etapes { grid-template-columns: minmax(0, 1fr); }
+    .guide { display: none; }
+  }
+  @media (max-width: 40rem) {
+    .banc { grid-template-columns: minmax(0, 1fr); }
+    /* la fiche technique devient une pile : une ligne = un bloc, avec le nom de chaque colonne */
+    .fiche table, .fiche tbody, .fiche tr, .fiche th, .fiche td, .fiche caption { display: block; min-width: 0; width: auto; }
+    .fiche thead { display: none; }
+    .fiche tr { margin-bottom: 1.4rem; border-top: 1px solid rgba(157, 189, 211, 0.2); padding-top: 0.6rem; }
+    .fiche tbody th { width: auto; padding: 0.3rem 0; color: var(--lumiere); font-weight: 600; }
+    .fiche td { border: 0; padding: 0.35rem 0.8rem; border-radius: 0.5rem !important; margin-top: 0.3rem; box-shadow: none !important; }
+    .fiche td::before { content: attr(data-col); display: block; font-size: 0.75rem; color: var(--brume); }
+    .fiche .col-reco { border: 1px solid var(--lumiere); }
+    .maj { grid-template-columns: minmax(0, 1fr); }
   }
   @media (prefers-reduced-motion: reduce) {
-    html { scroll-behavior: auto; }
-    .bouton, .bulle { transition: none; }
+    .sonar, .guide, .bulle, .adopter { transition: none; }
   }
 </style>
 </head>
 <body>
-<div class="jauge" id="jauge" aria-hidden="true"></div>
+<div class="eau" aria-hidden="true"></div>
+<div class="rayons" aria-hidden="true"></div>
+<canvas id="neige" aria-hidden="true"></canvas>
 
-<main class="page">
-  <header class="tete">
+<header class="bord">
+  <a class="marque" href="#surface" data-plonge><img src="icone.png" alt="">Whalium</a>
+  <nav aria-label="Rubriques">
+    <ul class="rubriques" id="rubriques">
+      <li><a href="#surface" data-plonge>Surface</a></li>
+      <li><a href="#outils" data-plonge>Outils</a></li>
+      <li><a href="#vie" data-plonge>Sa vie</a></li>
+      <li><a href="#cerveau" data-plonge>Cerveau</a></li>
+      <li><a href="#config" data-plonge>Config</a></li>
+      <li><a href="#installer" data-plonge>Installer</a></li>
+      <li><a href="#questions" data-plonge>Questions</a></li>
+      <li class="sonar" id="sonar" aria-hidden="true"></li>
+    </ul>
+  </nav>
+  <div class="profondeur" aria-live="off"><b id="metres">0 m</b><small>profondeur</small></div>
+</header>
+
+<main>
+  <section class="surface" id="surface" data-profondeur="0">
     <h1>Whalium</h1>
-    <p class="accroche">Une petite baleine qui nage sur ton bureau Windows. Elle trie tes tâches, garde tes idées et te rappelle de souffler un peu.</p>
-    <div class="action">
-      <a class="bouton" id="telecharger" href="#installer">
-        <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M7 1h2v8h3l-4 4-4-4h3zM2 13h12v2H2z"/></svg>
-        Télécharger Whalium
+    <p class="accroche">Une petite baleine en pixel art qui nage sur ton bureau Windows. Elle trie tes tâches, tient ton agenda, joue avec toi, et peut même avoir un cerveau.</p>
+    <div class="appel">
+      <a class="adopter" id="telecharger" href="#installer">
+        <span class="liquide">Adopte-la</span>
+        <small>Télécharger Whalium.exe, 13 Mo</small>
       </a>
-      <p class="precision"><span id="version">Dernière version</span>, gratuite<br>Pour Windows 10 et 11</p>
+      <p><span id="version">Dernière version</span>, gratuite<br>Pour Windows 10 et 11</p>
     </div>
-  </header>
+    <div class="scene">
+      <canvas id="vagues" aria-hidden="true"></canvas>
+      <canvas id="grande" role="img" aria-label="Whalium, une baleine bleue en pixel art, nage sur les vagues. Clique dessus pour la caresser."></canvas>
+      <div class="bulle" id="bulle-grande" aria-live="polite"></div>
+      <div class="couleurs" id="couleurs" role="group" aria-label="Couleur de la baleine"><span>Sa couleur</span></div>
+    </div>
+  </section>
 
-  <div class="mer" id="mer">
-    <div class="bulle" id="bulle" role="status"><i></i><span id="bulle-texte"></span></div>
-    <canvas id="baleine" width="168" height="140" tabindex="0" role="button" aria-label="Caresser la baleine"></canvas>
-    <canvas id="vagues" aria-hidden="true"></canvas>
-  </div>
-  <div class="couleurs" id="couleurs" role="group" aria-label="Couleur de la baleine">
-    <span>Sa couleur :</span>
-  </div>
-
-  <section id="organiser" data-profondeur="200">
-    <h2>Elle t'aide à t'organiser</h2>
+  <section id="outils" data-profondeur="300" data-guide="Clic droit sur moi, et tout ça sort de ma flaque.">
+    <div class="repere">−300 m</div>
+    <h2>Ton bureau, en ordre</h2>
     <p class="intro">Un clic droit sur la baleine ouvre ses outils. Tout reste sur ton PC.</p>
-    <div class="organiser">
-      <ul class="liste">
+    <div class="outils">
+      <ul class="courant">
         <li><h3>Trier tes tâches</h3><p>Écris ta liste en vrac. Elle repère « demain », « urgent » ou « 30 min » et te dit par quoi commencer.</p></li>
+        <li><h3>Agenda et rappels</h3><p>« Dentiste jeudi à 14 h 30 » : elle le note, te prévient 30 minutes avant, puis à l'heure pile.</p></li>
+        <li><h3>Ta journée</h3><p>Le matin, elle te dit ce qui t'attend. Elle repère les tâches oubliées et fait le bilan le soir.</p></li>
         <li><h3>Pomodoro</h3><p>25 minutes de concentration, puis une pause. Le temps restant flotte à côté d'elle.</p></li>
-        <li><h3>Rappels et agenda</h3><p>« Dentiste jeudi à 14 h 30 » : elle le note, te prévient 30 minutes avant, puis à l'heure pile.</p></li>
-        <li><h3>Ta journée</h3><p>Le matin, elle te dit ce qui t'attend et par quoi commencer. Elle signale les tâches oubliées et fait le bilan le soir.</p></li>
-        <li><h3>Notes rapides</h3><p>Une idée en tête ? Tu l'écris, elle la range dans un fichier.</p></li>
-        <li><h3>Fichiers et favoris</h3><p>Retrouve un fichier par son nom, ouvre tes applis préférées en un clic et range ton dossier Téléchargements. Le rangement s'annule en un clic.</p></li>
-        <li><h3>Ton PC sous la nageoire</h3><p>Son, capture d'écran, Wi-Fi, corbeille, verrouillage. Elle te prévient aussi quand la batterie faiblit ou que la mémoire sature.</p></li>
+        <li><h3>Notes, fichiers et favoris</h3><p>Note une idée, retrouve un fichier par son nom, ouvre tes applis préférées, range tes Téléchargements.</p></li>
+        <li><h3>Ton PC sous la nageoire</h3><p>Son, capture d'écran, Wi-Fi, corbeille, verrouillage. Elle te prévient aussi quand la batterie faiblit.</p></li>
       </ul>
       <figure class="fenetre" aria-label="Exemple : la fenêtre Mes tâches après le tri">
         <div class="fenetre-titre"><img src="icone.png" alt="">Whalium · Mes tâches</div>
@@ -225,49 +367,71 @@
           <p class="t">Mes tâches</p>
           <div class="vrac">ranger le bureau<br>payer le loyer demain<br>appeler le dentiste 10 min<br>préparer la présentation urgent 2h</div>
           <p class="conseil">Commence par : « payer le loyer »</p>
-          <p class="groupe">1 · À faire en premier</p>
+          <p class="groupe">À faire en premier</p>
           <div class="ligne"><span>payer le loyer</span><small>demain</small></div>
           <div class="ligne"><span>préparer la présentation</span><small>2 h, urgent</small></div>
-          <p class="groupe">2 · Victoires rapides</p>
+          <p class="groupe">Victoires rapides</p>
           <div class="ligne"><span>appeler le dentiste</span><small>10 min</small></div>
-          <p class="groupe">3 · Ensuite</p>
+          <p class="groupe">Ensuite</p>
           <div class="ligne"><span>ranger le bureau</span><small></small></div>
         </div>
       </figure>
     </div>
   </section>
 
-  <section id="jouer" data-profondeur="1000">
-    <h2>Et elle sait s'amuser</h2>
-    <p class="intro">Elle a sa vie, son humeur et ses jeux. L'eau et les fissures sont dessinées par-dessus ton écran : rien n'est abîmé, et tes clics passent au travers.</p>
-    <div class="jouer">
-      <div><h3>Inonder l'écran</h3><p>L'eau monte, des bulles remontent, et elle flotte à la surface. Tout redescend au bout de quelques secondes.</p></div>
+  <section id="vie" data-profondeur="1000" data-guide="Ici, c'est chez moi. Tu as vu ma couronne ?">
+    <div class="repere">−1 000 m</div>
+    <h2>Elle a sa vie</h2>
+    <p class="intro">Une humeur, des habitudes, des jeux. L'eau et les fissures sont dessinées par-dessus ton écran : rien n'est abîmé, et tes clics passent au travers.</p>
+    <div class="banc">
+      <div><h3>Inonder l'écran</h3><p>L'eau monte, des bulles remontent, elle flotte à la surface. Tout redescend au bout de quelques secondes.</p></div>
       <div><h3>Coup de queue</h3><p>Elle saute et retombe de tout son poids. L'écran se fissure en toile d'araignée.</p></div>
       <div><h3>La pêche au krill</h3><p>Un mini-jeu de 45 secondes : attrape le krill et les étoiles, évite les déchets, bats ton record.</p></div>
-      <div><h3>Elle grandit</h3><p>Chaque tâche terminée, pomodoro ou partie lui donne de l'expérience. En montant de niveau, elle débloque un bonnet, des lunettes, une couronne, des algues ou un poisson ami.</p></div>
-      <div><h3>Son caractère</h3><p>Elle a une humeur qui change selon tes visites. Tu choisis son mode (discrète, bavarde, concentrée) et sa voix française.</p></div>
-      <div><h3>Elle vit avec toi</h3><p>Elle danse quand tu mets de la musique, se cache pendant tes jeux en plein écran, te dit d'aller manger à midi et de dormir après 23 h.</p></div>
-      <div><h3>Sept couleurs</h3><p>Bleu, rose, vert, rouge, jaune, violet, et doré avec des étincelles.</p></div>
-      <div><h3>Caresses et chatouilles</h3><p>Clique pour la faire sauter, double-clique pour la chatouiller, ou passe doucement la souris sur elle.</p></div>
+      <div><h3>Elle grandit</h3><p>Tâches, pomodoros et parties lui donnent de l'expérience. Elle débloque un bonnet, des lunettes, une couronne, des algues, un poisson ami.</p></div>
+      <div><h3>Son caractère</h3><p>Son humeur change selon tes visites. Tu choisis son mode (discrète, bavarde, concentrée) et sa voix française.</p></div>
+      <div><h3>Elle vit avec toi</h3><p>Elle danse sur ta musique, se cache pendant tes jeux en plein écran, te dit d'aller manger à midi et de dormir après 23 h.</p></div>
+    </div>
+    <div class="vie-bas"></div>
+  </section>
+
+  <section id="cerveau" data-profondeur="1800" data-guide="Mon cerveau tourne sur ton PC. Rien ne part sur Internet.">
+    <div class="repere">−1 800 m</div>
+    <h2>Un cerveau, si tu veux</h2>
+    <div class="cerveau">
+      <div>
+        <p class="intro">En option, Whalium installe une petite IA qui tourne sur ton PC. Elle discute, répond à tes questions, traduit, reformule, rédige un message ou explique du code.</p>
+        <p>Tu peux lui parler avec la dictée de Windows, lui écrire « retiens que… » pour qu'elle s'en souvienne, ou « ouvre Spotify » pour lancer tes favoris. C'est gratuit, sans compte, et ce que tu lui dis reste chez toi.</p>
+      </div>
+      <div class="discussion" aria-label="Exemple de discussion">
+        <p class="moi"><span class="qui">Toi</span>Reformule poliment : t'as encore oublié mes clés</p>
+        <p class="elle"><span class="qui">Whalium</span>Tu as encore oublié mes clés, c'est un peu dommage. Tu pourrais y penser la prochaine fois ?</p>
+        <p class="moi"><span class="qui">Toi</span>Retiens que mon chat s'appelle Biscotte</p>
+        <p class="elle"><span class="qui">Whalium</span>C'est retenu : « mon chat s'appelle Biscotte ».</p>
+      </div>
     </div>
   </section>
 
-  <section id="cerveau" data-profondeur="1800">
-    <h2>Elle peut avoir un cerveau</h2>
-    <p class="intro">En option, Whalium installe une petite IA qui tourne sur ton PC. Elle discute, répond à tes questions, traduit, reformule, rédige un message ou explique du code. Tu peux lui parler avec la dictée de Windows, et lui écrire « retiens que… » pour qu'elle s'en souvienne. C'est gratuit, sans compte, et ce que tu lui dis ne part pas sur Internet.</p>
-    <div class="configs">
+  <section id="config" data-profondeur="2600" data-guide="Vérifie ton PC ici. Moi, je le vérifie aussi avant de télécharger.">
+    <div class="repere">−2 600 m</div>
+    <h2>Ce qu'il te faut</h2>
+    <div class="fiche">
       <table>
-        <caption>Ce qu'il faut pour chaque version de Whalium</caption>
+        <caption>La baleine seule est très légère. Son cerveau demande un peu plus.</caption>
         <thead>
-          <tr><th scope="col"></th><th scope="col">Whalium sans cerveau</th><th scope="col">Cerveau, configuration minimale</th><th scope="col">Cerveau, configuration recommandée</th></tr>
+          <tr>
+            <td></td>
+            <th scope="col">Whalium seule<small>sans cerveau</small></th>
+            <th scope="col" class="col-min">Configuration minimale<small>avec cerveau</small></th>
+            <th scope="col" class="col-reco">Configuration recommandée<small>avec cerveau</small></th>
+          </tr>
         </thead>
         <tbody>
-          <tr><th scope="row">Système</th><td>Windows 10 ou 11, 64 bits</td><td>Windows 10 ou 11, 64 bits</td><td>Windows 10 ou 11, 64 bits</td></tr>
-          <tr><th scope="row">Mémoire vive</th><td>4 Go</td><td>8 Go</td><td>16 Go</td></tr>
-          <tr><th scope="row">Carte graphique</th><td>Pas besoin</td><td>Pas besoin</td><td>NVIDIA avec 6 Go de mémoire ou plus (GeForce RTX 3060 ou plus récente)</td></tr>
-          <tr><th scope="row">Place sur le disque</th><td>15 Mo</td><td>8 Go libres</td><td>10 Go libres</td></tr>
-          <tr><th scope="row">Téléchargement</th><td>13 Mo</td><td>environ 3 Go</td><td>environ 5,5 Go</td></tr>
-          <tr><th scope="row">Ses réponses</th><td></td><td>Un petit cerveau : il répond, mais se trompe plus souvent.</td><td>Presque instantanées, et bien plus fiables.</td></tr>
+          <tr><th scope="row">Système</th><td>Windows 10 ou 11, 64 bits</td><td class="col-min">Windows 10 ou 11, 64 bits</td><td class="col-reco">Windows 10 ou 11, 64 bits</td></tr>
+          <tr><th scope="row">Mémoire vive</th><td>4 Go</td><td class="col-min">8 Go</td><td class="col-reco">16 Go</td></tr>
+          <tr><th scope="row">Carte graphique</th><td>Pas besoin</td><td class="col-min">Pas besoin</td><td class="col-reco">NVIDIA avec 6 Go de mémoire ou plus (GeForce RTX 3060 ou plus récente)</td></tr>
+          <tr><th scope="row">Place sur le disque</th><td>15 Mo</td><td class="col-min">8 Go libres</td><td class="col-reco">10 Go libres</td></tr>
+          <tr><th scope="row">Téléchargement</th><td>13 Mo</td><td class="col-min">environ 3 Go</td><td class="col-reco">environ 5,5 Go</td></tr>
+          <tr><th scope="row">Ses réponses</th><td>Pas de discussion, tout le reste marche</td><td class="col-min">Un petit cerveau : il répond, mais se trompe plus souvent</td><td class="col-reco">Presque instantanées, et bien plus fiables</td></tr>
         </tbody>
       </table>
     </div>
@@ -275,32 +439,23 @@
     <p class="note">C'est une petite IA : elle peut se tromper, surtout sur des faits précis ou récents, et elle ne va pas sur Internet. Pour ce qui compte, vérifie.</p>
   </section>
 
-  <section id="installer" data-profondeur="2500">
-    <h2>L'installer</h2>
-    <p class="intro">Trois étapes, environ une minute. Le cerveau s'active ensuite depuis la baleine, si tu le veux.</p>
+  <section id="installer" data-profondeur="3300" data-guide="Trois clics et j'emménage sur ton bureau.">
+    <div class="repere">−3 300 m</div>
+    <h2>Trois gestes pour l'adopter</h2>
     <ol class="etapes">
-      <li><h3>Télécharge Whalium.exe</h3><p>Avec le bouton jaune en haut de la page. Le fichier fait environ 13 Mo.</p></li>
-      <li>
-        <h3>Ouvre-le, même si Windows hésite</h3>
-        <p>Whalium est gratuit et fait maison, sans signature numérique payante. Windows peut donc se méfier la première fois.</p>
-        <div class="attention">
-          <p>Si tu vois « Windows a protégé votre ordinateur », clique sur <kbd>Informations complémentaires</kbd> puis <kbd>Exécuter quand même</kbd>.</p>
-          <p>Si ton navigateur bloque le téléchargement, choisis « Conserver » dans sa liste de téléchargements.</p>
-        </div>
-      </li>
+      <li><h3>Télécharge Whalium.exe</h3><p>Avec le bouton doré tout en haut. Le fichier fait environ 13 Mo.</p></li>
+      <li><h3>Ouvre-le, même si Windows hésite</h3><p>Whalium n'est pas signé, comme beaucoup de petits logiciels perso. Si Windows affiche « Windows a protégé votre ordinateur », clique sur « Informations complémentaires », puis « Exécuter quand même ».</p></li>
       <li><h3>Laisse-la s'installer</h3><p>Au premier lancement, elle propose de s'installer, de créer un raccourci sur le bureau et de se lancer avec Windows. Clique sur « C'est parti ! ».</p></li>
     </ol>
+    <div class="maj">
+      <div class="bulle-or" aria-hidden="true">Nouvelle version disponible !<span>▸ clique sur la bulle</span></div>
+      <p>Quand une nouvelle version sort, elle te prévient avec cette bulle dorée. Un clic, et elle se met à jour toute seule, sans toucher à tes tâches, tes notes ni tes réglages.</p>
+    </div>
   </section>
 
-  <section id="maj" class="maj" data-profondeur="3200">
-    <h2>Les mises à jour</h2>
-    <p>Quand une nouvelle version sort, Whalium te prévient avec une bulle dorée :</p>
-    <div class="bulle demo" aria-hidden="true"><i></i>Nouvelle version disponible !<span>▸ clique sur la bulle</span></div>
-    <p>Un clic, et elle télécharge la nouvelle version, vérifie qu'elle est intacte, se remplace et redémarre. Tes tâches, tes notes et tes réglages ne bougent pas.</p>
-  </section>
-
-  <section id="questions" class="questions" data-profondeur="4000">
-    <h2>Questions</h2>
+  <section class="questions" id="questions" data-profondeur="4000" data-guide="Une autre question ? Je suis toute ouïe… enfin, tout évent.">
+    <div class="repere">−4 000 m</div>
+    <h2>Tes questions</h2>
     <details>
       <summary>Mes tâches et mes notes partent-elles sur Internet ?</summary>
       <p>Non. Tout reste sur ton PC, dans Documents\Whalium, et son cerveau tourne lui aussi sur ton PC. Whalium ne se connecte à Internet que pour vérifier s'il existe une nouvelle version, et pour télécharger son cerveau si tu l'actives.</p>
@@ -311,7 +466,7 @@
     </details>
     <details>
       <summary>Est-ce que ça ralentit l'ordinateur ?</summary>
-      <p>Très peu : c'est une petite image qui bouge. Son cerveau, s'il est activé, utilise la carte graphique ou le processeur pendant qu'elle répond, puis libère la mémoire après 10 minutes sans question.</p>
+      <p>Très peu : c'est une petite image qui bouge. Pour la voix et la musique, elle utilise environ 110 Mo de mémoire ; tu peux couper ces réactions dans « Ma personnalité ». Son cerveau, s'il est activé, travaille pendant qu'elle répond, puis libère la mémoire après 10 minutes sans question.</p>
     </details>
     <details>
       <summary>Comment enlever son cerveau ?</summary>
@@ -326,17 +481,23 @@
       <p>Clic droit sur la baleine, Réglages, décoche « Lancer au démarrage de Windows », puis « Au revoir ». Supprime ensuite le raccourci du bureau et le dossier %LOCALAPPDATA%\Programs\Whalium. Tes notes restent dans Documents\Whalium si tu veux les garder.</p>
     </details>
   </section>
-
-  <footer>
-    <p>Tu as touché le fond. Whalium est un petit projet personnel et gratuit.</p>
-    <p><a id="code" href="#">Le code source et toutes les versions</a></p>
-  </footer>
 </main>
 
+<footer>
+  <p class="liquide">Tu touches le fond</p>
+  <p>Whalium est un petit projet personnel et gratuit. <a id="code" href="#">Le code source et toutes les versions</a>.</p>
+  <p>Titres en Liquify, une police de Burntilldead.</p>
+</footer>
+
+<div class="guide" id="guide">
+  <div class="bulle" id="bulle-guide" aria-live="polite"></div>
+  <canvas id="petite" width="24" height="20" role="img" aria-label="Whalium plonge avec toi"></canvas>
+</div>
+
+<script src="https://unpkg.com/lenis@1.3.26/dist/lenis.min.js"></script>
 <script>
 // Dépôt GitHub où sont publiées les versions
 const DEPOT = "NS-t0/whalium";
-
 document.getElementById("telecharger").href = `https://github.com/${DEPOT}/releases/latest/download/Whalium.exe`;
 document.getElementById("code").href = `https://github.com/${DEPOT}`;
 fetch(`https://api.github.com/repos/${DEPOT}/releases/latest`)
@@ -345,37 +506,114 @@ fetch(`https://api.github.com/repos/${DEPOT}/releases/latest`)
   .catch(() => {});
 
 const reduit = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const racine = document.documentElement;
+const barre = () => document.querySelector(".bord").offsetHeight;
 
-// ---------- jauge de profondeur
-const jauge = document.getElementById("jauge");
-const zones = [...document.querySelectorAll("[data-profondeur]")];
-const PROF_MAX = 4000;
-[0, ...zones.map(z => +z.dataset.profondeur)].forEach(p => {
-  const s = document.createElement("span");
-  s.textContent = p ? p + " m" : "surface";
-  s.style.top = (p / PROF_MAX * 100) + "%";
-  jauge.appendChild(s);
-});
-const curseur = document.createElement("span");
-curseur.className = "curseur";
-jauge.appendChild(curseur);
-function majJauge() {
-  const doc = document.documentElement;
-  const max = doc.scrollHeight - innerHeight;
-  // profondeur interpolée entre les zones, selon l'endroit où l'on lit
-  const repere = scrollY + innerHeight * 0.2;
-  const points = [[0, 0], ...zones.map(z => [z.offsetTop, +z.dataset.profondeur]), [doc.scrollHeight, PROF_MAX]];
+// ---------- défilement fluide (Lenis), sauf si l'on préfère moins d'animations
+let lenis = null;
+if (window.Lenis && !reduit) {
+  lenis = new Lenis({ autoRaf: true, lerp: 0.085, wheelMultiplier: 0.9 });
+}
+document.querySelectorAll("[data-plonge]").forEach(a => a.addEventListener("click", e => {
+  const cible = document.querySelector(a.getAttribute("href"));
+  if (!cible) return;
+  e.preventDefault();
+  const decalage = cible.id === "surface" ? 0 : -barre() + 1;
+  if (lenis) lenis.scrollTo(cible.id === "surface" ? 0 : cible, { offset: decalage, duration: 1.8,
+    easing: t => 1 - Math.pow(1 - t, 4) });
+  else scrollTo({ top: cible.id === "surface" ? 0 : cible.offsetTop + decalage, behavior: reduit ? "auto" : "smooth" });
+  history.replaceState(null, "", a.getAttribute("href"));
+}));
+
+// noms des colonnes de la fiche, pour la lecture en pile sur mobile
+const entetes = [...document.querySelectorAll(".fiche thead th")].map(th => th.firstChild.textContent.trim());
+document.querySelectorAll(".fiche tbody tr").forEach(tr => tr.querySelectorAll("td").forEach((td, i) => td.dataset.col = entetes[i]));
+
+// ---------- profondeur, rubrique active, sonar
+const zones = [...document.querySelectorAll("main > section[data-profondeur]")];
+const liens = [...document.querySelectorAll("#rubriques a")];
+const sonar = document.getElementById("sonar");
+const metres = document.getElementById("metres");
+const PROF_MAX = 4200;
+let active = null;
+
+function profondeur() {
+  const y = scrollY, max = racine.scrollHeight - innerHeight;
+  const repere = y + innerHeight * 0.3;
+  const pts = [[0, 0], ...zones.slice(1).map(z => [z.offsetTop, +z.dataset.profondeur]), [racine.scrollHeight, PROF_MAX]];
   let p = PROF_MAX;
-  for (let i = 0; i < points.length - 1; i++) {
-    const [y0, p0] = points[i], [y1, p1] = points[i + 1];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [y0, p0] = pts[i], [y1, p1] = pts[i + 1];
     if (repere < y1) { p = p0 + (p1 - p0) * Math.max(0, repere - y0) / (y1 - y0); break; }
   }
-  if (scrollY < 4) p = 0;
-  if (max > 0 && scrollY >= max - 2) p = PROF_MAX;
-  curseur.style.top = (p / PROF_MAX * 100) + "%";
-  curseur.textContent = Math.round(p) + " m";
+  if (y < 4) p = 0;
+  if (max > 0 && y >= max - 2) p = PROF_MAX;
+  return p;
 }
-addEventListener("scroll", majJauge, { passive: true });
+
+function placerSonar(lien) {
+  if (!lien) { sonar.style.opacity = 0; return; }
+  sonar.style.opacity = 1;
+  sonar.style.width = lien.offsetWidth + "px";
+  sonar.style.transform = `translateX(${lien.offsetLeft}px)`;
+  const liste = lien.closest("ul");
+  if (liste.scrollWidth > liste.clientWidth) {
+    liste.scrollLeft = lien.offsetLeft - (liste.clientWidth - lien.offsetWidth) / 2;
+  }
+}
+
+function maj() {
+  const p = profondeur();
+  racine.style.setProperty("--p", (p / PROF_MAX).toFixed(4));
+  metres.textContent = p < 1 ? "0 m" : "−" + Math.round(p).toLocaleString("fr-FR") + " m";
+  const lecture = scrollY + barre() + innerHeight * 0.25;
+  let z = zones[0];
+  for (const s of zones) if (s.offsetTop <= lecture) z = s;
+  if (z !== active) {
+    active = z;
+    liens.forEach(a => a.setAttribute("aria-current", a.getAttribute("href") === "#" + z.id ? "true" : "false"));
+    placerSonar(liens.find(a => a.getAttribute("href") === "#" + z.id));
+    guideDit(z.dataset.guide);
+  }
+  guide.classList.toggle("la", scrollY > innerHeight * 0.55);
+}
+if (lenis) lenis.on("scroll", maj); else addEventListener("scroll", maj, { passive: true });
+addEventListener("resize", () => { active = null; maj(); });
+
+// ---------- neige marine : blanche près de la surface, bioluminescente au fond
+const neige = document.getElementById("neige");
+const nctx = neige.getContext("2d");
+let flocons = [];
+function preparerNeige() {
+  const r = devicePixelRatio || 1;
+  neige.width = innerWidth * r; neige.height = innerHeight * r;
+  nctx.setTransform(r, 0, 0, r, 0, 0);
+  const n = Math.round(Math.min(110, innerWidth * innerHeight / 14000));
+  flocons = Array.from({ length: n }, () => ({
+    x: Math.random() * innerWidth, y: Math.random() * innerHeight * 3,
+    r: Math.random() * 1.8 + 0.5, prof: Math.random() * 0.8 + 0.2,
+    v: Math.random() * 0.25 + 0.05, phase: Math.random() * 6.3, lum: Math.random() < 0.35,
+  }));
+}
+function dessinerNeige(t) {
+  const p = +getComputedStyle(racine).getPropertyValue("--p") || 0;
+  const h = innerHeight;
+  nctx.clearRect(0, 0, innerWidth, h);
+  for (const f of flocons) {
+    const y = ((f.y - scrollY * f.prof * 0.6 - t * 12 * f.v) % (h + 20) + h + 20) % (h + 20) - 10;
+    const x = f.x + Math.sin(t * 0.6 + f.phase) * 8 * f.prof;
+    const bio = f.lum && p > 0.35;
+    const a = bio ? (0.35 + 0.45 * Math.sin(t * 2 + f.phase) ** 2) * Math.min(1, (p - 0.35) * 3) : 0.35 * f.prof;
+    nctx.beginPath();
+    nctx.fillStyle = bio ? `rgba(94, 230, 208, ${a})` : `rgba(220, 240, 250, ${a})`;
+    if (bio) { nctx.shadowColor = "rgba(94, 230, 208, 0.9)"; nctx.shadowBlur = 8; } else nctx.shadowBlur = 0;
+    nctx.arc(x, y, f.r * (bio ? 1.3 : 1), 0, 6.283);
+    nctx.fill();
+  }
+  nctx.shadowBlur = 0;
+}
+preparerNeige();
+addEventListener("resize", preparerNeige);
 
 // ---------- la baleine (le même dessin que dans l'appli)
 const R = (s, n) => s.repeat(n);
@@ -392,7 +630,7 @@ const BALEINE = Array.from({ length: 5 }, () => R(".", 24)).concat([
   "......" + R("D", 16) + "..",
 ]);
 const PALETTE = { B: "#3D7CC9", D: "#1F4F8A", L: "#CDEBFA", K: "#10233A", W: "#FFFFFF", P: "#F4A3B5",
-  S: "#9AD9F8", Y: "#FFFFFF", G: "#FFE680" };
+  S: "#9AD9F8", Y: "#FFFFFF", G: "#FFE680", U: "#F2C230", R: "#D23B3B" };
 const COULEURS = {
   bleu: ["Bleu", {}],
   rose: ["Rose", { B: "#F28DB5", D: "#B04A78", L: "#FFE1EE", P: "#E0567F" }],
@@ -411,157 +649,167 @@ const ETINCELLES = [
   [[2, 3], [9, 1], [8, 16], [4, 21]], [[1, 9], [3, 22], [12, 9], [5, 6]],
   [[4, 1], [6, 23], [10, 14], [1, 11]], [[0, 21], [11, 1], [9, 8], [3, 7]],
 ];
+const COURONNE = [[5, 15, "U"], [5, 16, "U"], [5, 17, "U"], [5, 18, "U"], [5, 19, "U"], [5, 20, "U"],
+  [4, 15, "U"], [4, 16, "U"], [4, 17, "R"], [4, 18, "U"], [4, 19, "U"], [4, 20, "U"], [3, 15, "U"], [3, 18, "U"], [3, 20, "U"]];
+let couleur = "bleu";
 
-const mer = document.getElementById("mer");
-const vagues = document.getElementById("vagues");
-const vctx = vagues.getContext("2d");
-const toile = document.getElementById("baleine");
-const ctx = toile.getContext("2d");
-const bulle = document.getElementById("bulle");
-const bulleTexte = document.getElementById("bulle-texte");
-let ech = 7, x = 80, sens = 1, cible = 400, saut = 0, vy = 0, couleur = "bleu";
-let debutSouffle = -10, finClignement = 0, prochainClignement = 2, finBulle = 0, pause = 0;
-let niveau = 0;   // hauteur de la surface de l'eau dans la mer
-
-function hauteurVague(px, t) {
-  return Math.sin(px / 70 + t * 1.6) * 5 + Math.sin(px / 31 - t * 1.1) * 2.5;
-}
-
-function dessinerMer(t) {
-  const w = vagues.width, h = vagues.height;
-  vctx.clearRect(0, 0, w, h);
-  const grad = vctx.createLinearGradient(0, niveau, 0, h);
-  grad.addColorStop(0, "rgba(79, 179, 232, 0.45)");
-  grad.addColorStop(1, "rgba(11, 43, 71, 0)");
-  vctx.fillStyle = grad;
-  vctx.beginPath();
-  vctx.moveTo(0, h);
-  for (let px = 0; px <= w + 6; px += 6) vctx.lineTo(px, niveau + hauteurVague(px, t));
-  vctx.lineTo(w, h);
-  vctx.fill();
-  vctx.strokeStyle = "#CFF1FF";
-  vctx.lineWidth = 3;
-  vctx.beginPath();
-  for (let px = 0; px <= w + 6; px += 6) vctx[px ? "lineTo" : "moveTo"](px, niveau + hauteurVague(px, t));
-  vctx.stroke();
-}
-
-function dessinerBaleine(t) {
+function grille(t, { pose, souffle, nage, couronne, sens }) {
   const g = BALEINE.map(l => l.split(""));
   const mettre = (r, c, v) => { if (g[r]) g[r][c] = v; };
-  const pose = saut < 0 || t < pause ? "content" : t < finClignement ? "cligne" : "base";
   POSES[pose].forEach(([r, c, v]) => mettre(r, c, v));
-  if (!reduit && t >= pause && Math.floor(t * 5) % 2) QUEUE.forEach(([r, c, v]) => mettre(r, c, v));
-  const s = t - debutSouffle;
-  if (s < 1) SOUFFLE.forEach(([r, c]) => (s > 0.15 || r >= 3) && mettre(r, c, "S"));
-  const pal = { ...PALETTE, ...COULEURS[couleur][1] };
+  if (nage) QUEUE.forEach(([r, c, v]) => mettre(r, c, v));
+  if (couronne) COURONNE.forEach(([r, c, v]) => mettre(r, c, v));
+  if (souffle < 1) SOUFFLE.forEach(([r, c]) => (souffle > 0.15 || r >= 3) && mettre(r, c, "S"));
   if (couleur === "dore") {
     REFLET.forEach(([r, c]) => g[r][c] === "B" && (g[r][c] = "H"));
     ETINCELLES[Math.floor(t * 3) % 4].forEach(([r, c]) => {
       if (g[r][c] === ".") {
         g[r][c] = "Y";
-        [[-1, 0], [1, 0], [0, -1], [0, 1]].forEach(([dr, dc]) => {
-          if (g[r + dr] && g[r + dr][c + dc] === ".") g[r + dr][c + dc] = "G";
-        });
+        [[-1, 0], [1, 0], [0, -1], [0, 1]].forEach(([dr, dc]) => { if (g[r + dr] && g[r + dr][c + dc] === ".") g[r + dr][c + dc] = "G"; });
       } else if ("BL".includes(g[r][c])) g[r][c] = "Y";
     });
   }
-  ctx.clearRect(0, 0, toile.width, toile.height);
+  return sens > 0 ? g : g.map(l => l.reverse());
+}
+function peindre(c2d, g, ech, ox = 0, oy = 0) {
+  const pal = { ...PALETTE, ...COULEURS[couleur][1] };
   g.forEach((l, r) => l.forEach((ch, c) => {
     if (ch === ".") return;
-    ctx.fillStyle = pal[ch];
-    ctx.fillRect((sens > 0 ? c : 23 - c) * ech, r * ech, ech, ech);
+    c2d.fillStyle = pal[ch];
+    c2d.fillRect(ox + c * ech, oy + r * ech, ech, ech);
   }));
 }
 
-function dire(texte, secondes = 3.2) {
-  bulleTexte.textContent = texte;
-  bulle.classList.add("visible");
-  finBulle = performance.now() / 1000 + secondes;
+// la grande, à la surface
+const vagues = document.getElementById("vagues"), vctx = vagues.getContext("2d");
+const grande = document.getElementById("grande"), gctx = grande.getContext("2d");
+const bulleGrande = document.getElementById("bulle-grande");
+const scene = document.querySelector(".scene");
+let ech = 8, gx = 120, gsens = 1, gcible = 500, gsaut = 0, gvy = 0, debutSouffle = -10, finCligne = 0, proCligne = 2, finBulle = 0, pause = 0, niveau = 0;
+
+function taillerScene() {
+  const r = devicePixelRatio || 1;
+  for (const c of [vagues, grande]) { c.width = scene.clientWidth * r; c.height = scene.clientHeight * r; c.getContext("2d").setTransform(r, 0, 0, r, 0, 0); }
+  ech = Math.max(5, Math.min(10, Math.round(scene.clientWidth / 130)));
+  niveau = scene.clientHeight - 13 * ech - 78;
+  gx = Math.min(gx, scene.clientWidth - 24 * ech);
+}
+const vague = (px, t) => Math.sin(px / 70 + t * 1.6) * 5 + Math.sin(px / 31 - t * 1.1) * 2.5;
+
+function dessinerSurface(t) {
+  const w = scene.clientWidth, h = scene.clientHeight;
+  vctx.clearRect(0, 0, w, h);
+  const surf = niveau + 13 * ech;
+  const grad = vctx.createLinearGradient(0, surf, 0, h);
+  grad.addColorStop(0, "rgba(120, 205, 240, 0.55)");
+  grad.addColorStop(1, "rgba(11, 43, 71, 0)");
+  vctx.fillStyle = grad;
+  vctx.beginPath(); vctx.moveTo(0, h);
+  for (let px = 0; px <= w + 6; px += 6) vctx.lineTo(px, surf + vague(px, t));
+  vctx.lineTo(w, h); vctx.fill();
+  vctx.strokeStyle = "#E6F8FF"; vctx.lineWidth = 3; vctx.beginPath();
+  for (let px = 0; px <= w + 6; px += 6) vctx[px ? "lineTo" : "moveTo"](px, surf + vague(px, t));
+  vctx.stroke();
+
+  // la baleine nage et se pose sur la vague
+  if (!reduit && t > pause) {
+    gx += 0.9 * gsens;
+    if ((gsens > 0 && gx >= gcible) || (gsens < 0 && gx <= gcible)) {
+      pause = t + 1.5 + Math.random() * 2;
+      gcible = Math.random() * (w - 24 * ech);
+      gsens = gcible > gx ? 1 : -1;
+    }
+  }
+  if (gvy || gsaut < 0) { gvy += 0.7; gsaut += gvy; if (gsaut >= 0) { gsaut = 0; gvy = 0; } }
+  if (t > proCligne) { finCligne = t + 0.15; proCligne = t + 2 + Math.random() * 4; }
+  const y = niveau + vague(gx + 12 * ech, t) + gsaut;
+  gctx.clearRect(0, 0, w, h);
+  const g = grille(t, { pose: gsaut < 0 || t < pause ? "content" : t < finCligne ? "cligne" : "base",
+    souffle: t - debutSouffle, nage: !reduit && t >= pause && Math.floor(t * 5) % 2, sens: gsens });
+  peindre(gctx, g, ech, gx, y);
+  if (t < finBulle) {
+    bulleGrande.style.left = Math.max(8, Math.min(w - bulleGrande.offsetWidth - 8, gx + 12 * ech - bulleGrande.offsetWidth / 2)) + "px";
+    bulleGrande.style.top = (y + 2 * ech - bulleGrande.offsetHeight - 18) + "px";
+  } else bulleGrande.classList.remove("visible");
 }
 
 const PHRASES = ["Pfffiou ! (c'est mon évent)", "Hihi, ça chatouille les nageoires !", "Glou glou !",
-  "Télécharge-moi, je range ton bureau !", "Bloup.", "Je suis une baleine de bureau. Espèce très rare."];
+  "Adopte-moi, je range ton bureau !", "Bloup.", "Descends, je te fais visiter les abysses."];
 let iPhrase = 0;
 function caresser() {
   const t = performance.now() / 1000;
   debutSouffle = t;
-  if (saut === 0 && !reduit) vy = -10;
-  pause = t + 1.2;
-  dire(PHRASES[iPhrase++ % PHRASES.length]);
-  if (reduit) boucle(performance.now());
+  if (gsaut === 0 && !reduit) gvy = -10, gsaut = -1;
+  bulleGrande.textContent = PHRASES[iPhrase++ % PHRASES.length];
+  bulleGrande.classList.add("visible");
+  finBulle = t + 3;
 }
-toile.addEventListener("click", caresser);
-toile.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); caresser(); } });
-
-function placer(t) {
-  // elle flotte : son ventre suit la vague juste sous elle
-  const flot = reduit ? 0 : hauteurVague(x + toile.width / 2, t);
-  const y = niveau - 13 * ech + flot + saut;   // le ventre trempe dans l'eau
-  toile.style.transform = `translate(${x}px, ${y}px)`;
-  const bw = bulle.offsetWidth;
-  const centre = x + toile.width / 2;
-  const bx = Math.max(12, Math.min(mer.clientWidth - bw - 12, centre - bw / 2));
-  bulle.style.left = bx + "px";
-  bulle.style.top = (y - bulle.offsetHeight - 22) + "px";
-  bulle.style.setProperty("--q", Math.max(18, Math.min(bw - 18, centre - bx)) + "px");
-}
-
-function boucle(ms) {
-  const t = ms / 1000;
-  const max = mer.clientWidth - toile.width;
-  if (!reduit && t >= pause) {
-    x += 1.3 * sens;
-    if ((sens > 0 && x >= cible) || (sens < 0 && x <= cible)) {
-      pause = t + 1.5 + Math.random() * 2.5;
-      cible = Math.random() * max;
-      sens = cible > x ? 1 : -1;
-    }
-  }
-  x = Math.max(0, Math.min(max, x));
-  if (saut < 0 || vy) { vy += 0.8; saut = Math.min(0, saut + vy); if (saut === 0) vy = 0; }
-  if (t > prochainClignement) { finClignement = t + 0.15; prochainClignement = t + 2 + Math.random() * 4; }
-  if (t > finBulle) bulle.classList.remove("visible");
-  dessinerMer(reduit ? 0 : t);
-  dessinerBaleine(t);
-  placer(t);
-  if (!reduit) requestAnimationFrame(boucle);
-}
-
-function redimensionner() {
-  ech = mer.clientWidth < 600 ? 5 : 7;
-  toile.width = 24 * ech;
-  toile.height = 20 * ech;
-  vagues.width = mer.clientWidth;
-  vagues.height = mer.clientHeight;
-  niveau = mer.clientHeight * 0.62;
-  majJauge();
-  if (reduit) boucle(performance.now());
-}
-addEventListener("resize", redimensionner);
-
-const groupe = document.getElementById("couleurs");
-Object.entries(COULEURS).forEach(([cle, [nom, pal]]) => {
-  const b = document.createElement("button");
-  b.className = "pastille" + (cle === "dore" ? " dore" : "");
-  b.type = "button";
-  b.title = nom;
-  b.setAttribute("aria-label", nom);
-  b.style.setProperty("--c", pal.B || PALETTE.B);
-  b.setAttribute("aria-pressed", cle === couleur);
-  b.addEventListener("click", () => {
-    couleur = cle;
-    groupe.querySelectorAll(".pastille").forEach(p => p.setAttribute("aria-pressed", p === b));
-    dire(cle === "dore" ? "Je brille de mille feux !" : `Me voilà en ${nom.toLowerCase()} !`);
-    if (reduit) boucle(performance.now());
-  });
-  groupe.appendChild(b);
+grande.addEventListener("click", e => {
+  const r = grande.getBoundingClientRect();
+  const x = e.clientX - r.left;
+  if (x > gx - 10 && x < gx + 24 * ech + 10) caresser();
+});
+grande.addEventListener("mousemove", e => {
+  const x = e.clientX - grande.getBoundingClientRect().left;
+  grande.style.cursor = x > gx - 10 && x < gx + 24 * ech + 10 ? "pointer" : "default";
 });
 
-redimensionner();
-x = Math.min(mer.clientWidth * 0.55, mer.clientWidth - toile.width);
-setTimeout(() => dire("Coucou ! Clique-moi."), 900);
+// pastilles de couleur
+const zoneCouleurs = document.getElementById("couleurs");
+Object.entries(COULEURS).forEach(([cle, [nom, pal]]) => {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.setAttribute("aria-label", nom);
+  b.setAttribute("aria-pressed", cle === couleur);
+  b.style.background = cle === "dore" ? "radial-gradient(circle at 35% 30%, #FFF1B8, #D29A1A 55%, #6E4A05)" : (pal.B || PALETTE.B);
+  b.addEventListener("click", () => {
+    couleur = cle;
+    zoneCouleurs.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b));
+    caresser();
+  });
+  zoneCouleurs.appendChild(b);
+});
+
+// la petite, qui plonge avec toi
+const guide = document.getElementById("guide");
+const petite = document.getElementById("petite"), pctx = petite.getContext("2d");
+const bulleGuide = document.getElementById("bulle-guide");
+let finGuide = 0, souffleGuide = -10, sensGuide = -1;
+function guideDit(texte) {
+  if (!texte) { bulleGuide.classList.remove("visible"); return; }
+  bulleGuide.textContent = texte;
+  bulleGuide.classList.add("visible");
+  finGuide = performance.now() / 1000 + 5;
+  souffleGuide = performance.now() / 1000;
+}
+petite.addEventListener("click", () => {
+  const phrases = ["Glou !", "On descend encore ?", "Il fait noir, mais je brille… un peu.", "Bloup bloup."];
+  guideDit(phrases[Math.floor(Math.random() * phrases.length)]);
+});
+function dessinerGuide(t) {
+  if (!guide.classList.contains("la")) return;
+  pctx.clearRect(0, 0, 24, 20);
+  const g = grille(t, { pose: t < finGuide ? "content" : "base", souffle: t - souffleGuide,
+    nage: !reduit && Math.floor(t * 4) % 2, couronne: active && active.id === "vie", sens: sensGuide });
+  peindre(pctx, g.slice(0, 20), 1);
+  if (!reduit) guide.style.translate = `0 ${Math.sin(t * 1.3) * 6}px`;
+  if (t > finGuide) bulleGuide.classList.remove("visible");
+}
+
+// ---------- boucle
+function boucle(ms) {
+  const t = ms / 1000;
+  dessinerSurface(t);
+  dessinerGuide(t);
+  if (!reduit) dessinerNeige(t);
+  requestAnimationFrame(boucle);
+}
+taillerScene();
+addEventListener("resize", taillerScene);
+maj();
+if (reduit) dessinerNeige(0);
 requestAnimationFrame(boucle);
+setTimeout(() => { bulleGrande.textContent = "Coucou ! Clique-moi."; bulleGrande.classList.add("visible"); finBulle = performance.now() / 1000 + 4; }, 900);
 </script>
 </body>
 </html>
