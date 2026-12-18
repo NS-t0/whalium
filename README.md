@@ -3,7 +3,7 @@
 Une petite baleine en pixel art qui nage sur ton bureau Windows.
 
 Elle trie tes tâches, lance des pomodoros, te rappelle des choses, prend des notes, ouvre tes favoris,
-range ton dossier Téléchargements et surveille la batterie. Elle sait aussi inonder ton écran
+range ton dossier Téléchargements et surveille la batterie. En option, elle a un cerveau : une IA locale (Ollama) pour discuter, traduire ou rédiger, sans compte et sans rien envoyer sur Internet. Elle sait aussi inonder ton écran
 et le fissurer d'un coup de queue (pour de faux).
 
 **Télécharger :** voir la page [Releases](../../releases/latest), ou le site du projet.
@@ -23,6 +23,7 @@ pythonw whalium.pyw
 | `whalium_outils.py` | tâches, pomodoro, rappels, notes, infos PC, favoris, rangement |
 | `whalium_systeme.py` | installation, raccourcis, démarrage avec Windows |
 | `whalium_maj.py` | numéro de version et mises à jour |
+| `whalium_cerveau.py` | le cerveau : IA locale via Ollama, choix du modèle selon le PC, discussion |
 | `docs/` | le site (GitHub Pages) |
 
 Les données de chaque personne (tâches, notes, réglages) restent sur son PC, dans `Documents\Whalium`.

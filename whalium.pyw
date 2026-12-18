@@ -18,6 +18,7 @@ import time
 import tkinter as tk
 
 import whalium_maj as maj
+from whalium_cerveau import MODELES, Cerveau
 import whalium_systeme as systeme
 from whalium_coeur import (BAVARDAGES, BRAVOS, CARESSES, CLE, COULEURS, H, IMAGES_PAR_SECONDE, RAPPEL_MINUTES,
                            RAPPELS_PAUSE, U, VITESSE, W, Bulle, Fissures, Inondation, construire,
@@ -90,6 +91,7 @@ class Whalium:
         self.maj = maj.MiseAJour(self)
 
         self.outils = Outils(self)
+        self.cerveau = Cerveau(self)
         self.demarrage_windows = tk.BooleanVar(value=systeme.demarrage_actif())
         self.construire_menu()
         root.iconphoto(True, self.image(("base", False, 0, 0, 1, self.couleur.get(), 0)))
@@ -121,6 +123,8 @@ class Whalium:
     def construire_menu(self):
         o = self.outils
         m = self.menu = tk.Menu(self.root, tearoff=0)
+        m.add_command(label="Discuter avec moi…", command=self.cerveau.ouvrir)
+        m.add_separator()
         m.add_command(label="Mes tâches…", command=o.taches.ouvrir)
 
         pomo = tk.Menu(m, tearoff=0, postcommand=lambda: self.remplir_pomodoro(pomo))
@@ -172,12 +176,26 @@ class Whalium:
         reg.add_separator()
         reg.add_command(label="Ouvrir le dossier de mes données",
                         command=lambda: os.startfile(dossier_donnees()))
+        cerveau = tk.Menu(reg, tearoff=0, postcommand=lambda: self.remplir_cerveau(cerveau))
+        reg.add_cascade(label="Mon cerveau (IA)", menu=cerveau)
         m.add_cascade(label="Réglages", menu=reg)
 
         apropos = tk.Menu(m, tearoff=0, postcommand=lambda: self.remplir_apropos(apropos))
         m.add_cascade(label="Mises à jour", menu=apropos)
         m.add_separator()
         m.add_command(label="Au revoir", command=self.quitter)
+
+    def remplir_cerveau(self, menu):
+        c = self.cerveau
+        menu.delete(0, "end")
+        if c.actif:
+            taille = next((m["go"] for m in MODELES.values() if m["nom"] == c.modele), None)
+            menu.add_command(label=f"Cerveau actif : {c.modele}", state="disabled")
+            menu.add_command(label="Mettre mon cerveau en veille", command=c.desactiver)
+            menu.add_command(label=f"Supprimer mon cerveau (libère {taille} Go)" if taille else
+                             "Supprimer mon cerveau", command=lambda: c.desactiver(supprimer=True))
+        else:
+            menu.add_command(label="Activer mon cerveau…", command=c.ouvrir)
 
     def remplir_pomodoro(self, menu):
         p = self.outils.pomodoro
@@ -439,6 +457,7 @@ class Whalium:
         self.fissures = [f for f in self.fissures if not f.fini]
         self.outils.etape(t)
         self.maj.etape(t)
+        self.cerveau.etape(t)
         if systeme.signal_recu():
             self.annoncer("Je suis là ! Une seule baleine suffit, non ?", 4)
 

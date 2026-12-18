@@ -134,6 +134,8 @@ def appliquer_style(root):
         s.configure(w, background=ABYSSE, foreground=ECUME, indicatorbackground=FOSSE,
                     indicatorforeground=LUMIERE, upperbordercolor=COURANT, lowerbordercolor=COURANT)
         s.map(w, background=[("active", ABYSSE)], indicatorbackground=[("selected", FOSSE)])
+    s.configure("Cerveau.Horizontal.TProgressbar", background=LUMIERE, troughcolor=FOSSE,
+                bordercolor=COURANT, lightcolor=LUMIERE, darkcolor=LUMIERE, thickness=int(10 * U))
     # les zones de texte classiques (tk.Text) prennent aussi le thème
     for cle, val in (("*Text.background", FOSSE), ("*Text.foreground", ECUME),
                      ("*Text.insertBackground", LUMIERE), ("*Text.selectBackground", "#1D5A7A"),

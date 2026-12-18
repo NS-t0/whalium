@@ -130,6 +130,17 @@
   .jouer div { border-left: 2px solid var(--lumiere); padding-left: 1.1rem; }
   .jouer p { margin: 0.35rem 0 0; color: var(--brume); }
 
+  .configs { overflow-x: auto; margin: 0 0 1.5rem; }
+  .configs table { width: 100%; min-width: 40rem; border-collapse: collapse; font-size: 0.95rem; }
+  .configs caption { text-align: left; color: var(--brume); font-size: 0.9rem; padding-bottom: 0.6rem; }
+  .configs th, .configs td { text-align: left; vertical-align: top; padding: 0.75rem 1rem 0.75rem 0; border-top: 1px solid rgba(40, 85, 125, 0.7); }
+  .configs thead th { border-top: 0; font: 700 1.05rem/1.25 var(--pixel); color: var(--ecume); padding-bottom: 0.9rem; }
+  .configs thead th:last-child { color: var(--lumiere); }
+  .configs tbody th { font-weight: 400; color: var(--brume); width: 11rem; }
+  .configs td { color: var(--ecume); }
+  .configs td:last-child { color: var(--lumiere); }
+  .note { max-width: 42rem; margin: 0 0 0.8rem; color: var(--brume); }
+
   .etapes { list-style: none; margin: 0; padding: 0; counter-reset: e; max-width: 42rem; }
   .etapes li { counter-increment: e; position: relative; padding: 0 0 2.2rem 4rem; }
   .etapes li::before {
@@ -236,9 +247,32 @@
     </div>
   </section>
 
+  <section id="cerveau" data-profondeur="1800">
+    <h2>Elle peut avoir un cerveau</h2>
+    <p class="intro">En option, Whalium installe une petite IA qui tourne sur ton PC. Elle discute, répond à tes questions, traduit, reformule, rédige un message ou explique du code. C'est gratuit, sans compte, et ce que tu lui dis ne part pas sur Internet.</p>
+    <div class="configs">
+      <table>
+        <caption>Ce qu'il faut pour chaque version de Whalium</caption>
+        <thead>
+          <tr><th scope="col"></th><th scope="col">Whalium sans cerveau</th><th scope="col">Cerveau, configuration minimale</th><th scope="col">Cerveau, configuration recommandée</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">Système</th><td>Windows 10 ou 11, 64 bits</td><td>Windows 10 ou 11, 64 bits</td><td>Windows 10 ou 11, 64 bits</td></tr>
+          <tr><th scope="row">Mémoire vive</th><td>4 Go</td><td>8 Go</td><td>16 Go</td></tr>
+          <tr><th scope="row">Carte graphique</th><td>Pas besoin</td><td>Pas besoin</td><td>NVIDIA avec 6 Go de mémoire ou plus (GeForce RTX 3060 ou plus récente)</td></tr>
+          <tr><th scope="row">Place sur le disque</th><td>15 Mo</td><td>8 Go libres</td><td>10 Go libres</td></tr>
+          <tr><th scope="row">Téléchargement</th><td>13 Mo</td><td>environ 3 Go</td><td>environ 5,5 Go</td></tr>
+          <tr><th scope="row">Ses réponses</th><td></td><td>Un petit cerveau : il répond, mais se trompe plus souvent.</td><td>Presque instantanées, et bien plus fiables.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">Avec 16 Go de mémoire mais sans carte NVIDIA, Whalium installe le grand cerveau et réfléchit avec le processeur : quelques secondes par réponse. Elle vérifie ton PC et choisit toute seule, avant de télécharger quoi que ce soit.</p>
+    <p class="note">C'est une petite IA : elle peut se tromper, surtout sur des faits précis ou récents, et elle ne va pas sur Internet. Pour ce qui compte, vérifie.</p>
+  </section>
+
   <section id="installer" data-profondeur="2500">
     <h2>L'installer</h2>
-    <p class="intro">Trois étapes, environ une minute.</p>
+    <p class="intro">Trois étapes, environ une minute. Le cerveau s'active ensuite depuis la baleine, si tu le veux.</p>
     <ol class="etapes">
       <li><h3>Télécharge Whalium.exe</h3><p>Avec le bouton jaune en haut de la page. Le fichier fait environ 13 Mo.</p></li>
       <li>
@@ -264,7 +298,7 @@
     <h2>Questions</h2>
     <details>
       <summary>Mes tâches et mes notes partent-elles sur Internet ?</summary>
-      <p>Non. Tout reste sur ton PC, dans Documents\Whalium. Whalium ne se connecte à Internet que pour vérifier s'il existe une nouvelle version.</p>
+      <p>Non. Tout reste sur ton PC, dans Documents\Whalium, et son cerveau tourne lui aussi sur ton PC. Whalium ne se connecte à Internet que pour vérifier s'il existe une nouvelle version, et pour télécharger son cerveau si tu l'actives.</p>
     </details>
     <details>
       <summary>Ça marche sur Mac ou sur téléphone ?</summary>
@@ -272,7 +306,11 @@
     </details>
     <details>
       <summary>Est-ce que ça ralentit l'ordinateur ?</summary>
-      <p>Très peu : c'est une petite image qui bouge. L'inondation demande un peu plus pendant les quelques secondes où elle dure.</p>
+      <p>Très peu : c'est une petite image qui bouge. Son cerveau, s'il est activé, utilise la carte graphique ou le processeur pendant qu'elle répond, puis libère la mémoire après 10 minutes sans question.</p>
+    </details>
+    <details>
+      <summary>Comment enlever son cerveau ?</summary>
+      <p>Clic droit sur la baleine, Réglages, Mon cerveau (IA), puis « Supprimer mon cerveau ». Le moteur Ollama, lui, se désinstalle comme un logiciel normal, depuis les Paramètres de Windows.</p>
     </details>
     <details>
       <summary>Comment l'empêcher de se lancer au démarrage ?</summary>
