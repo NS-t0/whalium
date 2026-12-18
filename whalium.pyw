@@ -26,7 +26,7 @@ from whalium_coeur import (BAVARDAGES, BRAVOS, CARESSES, CLE, COULEURS, H, IMAGE
 from whalium_outils import Badge, Outils, Panneau, Stockage, appliquer_style, dossier_donnees
 import whalium_vie as vie_pc
 from whalium_vie import Vie
-from whalium_dialogues import FenetreDialogues, phrase, phrases
+from whalium_dialogues import phrase, phrases
 from whalium_extras import (Agenda, FenetreGardeRobe, FenetrePersonnalite, FenetreRecherche,
                             FenetreSouvenirs, Jeu)
 
@@ -197,7 +197,6 @@ class Whalium:
                                      command=self.changer_couleur)
         m.add_cascade(label="Couleur", menu=couleurs)
         m.add_command(label="Ma garde-robe…", command=lambda: Panneau.ramener("garderobe") or FenetreGardeRobe(self))
-        m.add_command(label="Ses dialogues…", command=lambda: Panneau.ramener("dialogues") or FenetreDialogues(self))
         m.add_command(label="Ma personnalité…",
                       command=lambda: Panneau.ramener("personnalite") or FenetrePersonnalite(self))
 

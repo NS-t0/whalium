@@ -24,7 +24,7 @@ pythonw whalium.pyw
 | `whalium_systeme.py` | installation, raccourcis, démarrage avec Windows |
 | `whalium_maj.py` | numéro de version et mises à jour |
 | `whalium_cerveau.py` | le cerveau : IA locale via Ollama, choix du modèle selon le PC, discussion, souvenirs |
-| `whalium_dialogues.py` | toutes ses phrases et la fenêtre « Ses dialogues » pour les réécrire |
+| `whalium_dialogues.py` | toutes ses phrases, rangées par situation |
 | `whalium_vie.py` | humeur, modes, garde-robe, journée, réactions au PC (musique, plein écran), contrôles de Windows |
 | `whalium_extras.py` | agenda, recherche de fichiers, mini-jeu, garde-robe, personnalité, souvenirs |
 | `whalium_ecoute.ps1` | voix française et musique en cours, via Windows (inclus dans l'exe) |

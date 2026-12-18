@@ -277,10 +277,10 @@ def construire(expr, queue, souffle, phase, sens, couleur="bleu", etincelle=0, t
 
 # ------------------------------------------------------------------ textes
 CARESSES = [
-    "Pfffiou ! (c'est mon évent)",
+    "Pfffiou !",
     "Hihi, ça chatouille les nageoires !",
-    "Glou glou !",
-    "Encore, encore !",
+    "Glou glou glou",
+    "Encore! Allez!",
     "Je suis une baleine de bureau. Espèce très rare.",
     "Tu veux voir un coup de queue ? Clic droit, puis Jouer !",
     "Bloup.",
@@ -306,7 +306,7 @@ BRAVOS = [
     "Bien joué ! *souffle de joie*",
     "Tâche terminée ! Tu nages comme un chef.",
     "Et hop ! Au fond de l'océan, cette tâche.",
-    "Splendide ! Je suis fière de toi.",
+    "Excellent ! Je suis fière de toi.",
 ]
 
 
