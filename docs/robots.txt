@@ -1,0 +1,3 @@
+# Whalium : merci de ne pas indexer ce site.
+User-agent: *
+Disallow: /
