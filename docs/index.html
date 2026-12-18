@@ -5,143 +5,164 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Whalium, la baleine de bureau</title>
 <meta name="description" content="Une petite baleine en pixel art qui nage sur ton bureau Windows. Elle trie tes tâches, lance des pomodoros, te rappelle des choses, et inonde ton écran quand tu le lui demandes.">
+<meta name="theme-color" content="#0F3A5C">
 <link rel="icon" href="icone.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Pixelify+Sans:wght@500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;600&family=Pixelify+Sans:wght@500;700&display=swap" rel="stylesheet">
 <style>
   :root {
-    --ecume: #EEF8FC;
-    --abysse: #0F2D4A;
-    --lagon: #3D7CC9;
-    --lagon-fonce: #1F4F8A;
-    --corail: #F4A3B5;
-    --sable: #F6E7BE;
-    --nuit: #17436B;
-    --gris: #4D6478;
+    --surface: #0F3A5C;
+    --abysse: #071A2C;
+    --fosse: #0E2A44;
+    --courant: #28557D;
+    --ecume: #E4F2FA;
+    --brume: #8FB0C8;
+    --lumiere: #5EE6D0;
+    --or: #FFD36E;
     --pixel: "Pixelify Sans", system-ui, sans-serif;
-    --texte: "Atkinson Hyperlegible", system-ui, sans-serif;
+    --texte: "Lexend", system-ui, sans-serif;
   }
   * { box-sizing: border-box; }
   html { scroll-behavior: smooth; }
   body {
     margin: 0;
-    background: var(--ecume);
-    color: var(--abysse);
-    font: 1.0625rem/1.6 var(--texte);
+    color: var(--ecume);
+    font: 300 1.0625rem/1.65 var(--texte);
+    /* la page est une plongée : plus on descend, plus c'est sombre */
+    background: linear-gradient(180deg, var(--surface) 0, #0B2B47 900px, var(--abysse) 2200px, #030C16 100%) var(--abysse);
+    min-height: 100vh;
   }
-  a { color: var(--lagon-fonce); }
-  a:focus-visible, button:focus-visible { outline: 3px solid var(--corail); outline-offset: 3px; }
-  .page { max-width: 68rem; margin: 0 auto; padding: 0 1.5rem; }
+  a { color: var(--lumiere); text-underline-offset: 0.2em; }
+  a:focus-visible, button:focus-visible, summary:focus-visible, canvas:focus-visible {
+    outline: 3px solid var(--or); outline-offset: 4px; border-radius: 4px;
+  }
+  strong, b { font-weight: 600; }
+  .page { max-width: 64rem; margin: 0 auto; padding: 0 1.5rem 0 4.5rem; }
 
-  /* ---------- en-tête */
-  .tete { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2rem; padding: 3.5rem 0 2rem; }
+  /* ---------- jauge de profondeur */
+  .jauge {
+    position: fixed; left: 1.25rem; top: 12vh; bottom: 12vh; width: 2rem; z-index: 5;
+    font: 500 0.75rem/1 var(--pixel); color: var(--brume);
+  }
+  .jauge::before { content: ""; position: absolute; left: 0.45rem; top: 0; bottom: 0; width: 2px; background: var(--courant); }
+  .jauge span { position: absolute; left: 0; padding-left: 1.2rem; transform: translateY(-50%); white-space: nowrap; }
+  .jauge span::before { content: ""; position: absolute; left: 0.2rem; top: 50%; width: 0.55rem; height: 2px; background: var(--courant); }
+  .jauge .curseur { color: var(--lumiere); font-size: 0.85rem; }
+  .jauge .curseur::before { left: 0.05rem; width: 0.85rem; height: 0.85rem; margin-top: -0.43rem; border-radius: 50%; background: var(--lumiere); box-shadow: 0 0 0.8rem var(--lumiere); }
+
+  /* ---------- surface */
+  .tete { padding: 4.5rem 0 0; }
   h1 {
-    font: 700 clamp(3.5rem, 11vw, 7.5rem)/0.9 var(--pixel);
-    letter-spacing: -0.02em;
-    margin: 0;
-    color: var(--lagon-fonce);
+    margin: 0; font: 700 clamp(4rem, 13vw, 8.5rem)/0.85 var(--pixel); letter-spacing: -0.02em;
+    color: var(--ecume);
   }
-  .accroche { font-size: 1.3rem; line-height: 1.5; max-width: 34rem; margin: 1.25rem 0 0; }
-  .telecharger-bloc { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.5rem; margin-top: 2rem; }
+  .accroche { font-size: clamp(1.15rem, 2.4vw, 1.4rem); line-height: 1.5; max-width: 33rem; margin: 1.25rem 0 0; color: var(--ecume); }
+  .action { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.5rem; margin-top: 2rem; }
   .bouton {
-    display: inline-flex; align-items: center; gap: 0.75rem;
-    background: var(--lagon); color: #fff; text-decoration: none;
-    font: 700 1.2rem/1 var(--pixel);
-    padding: 1rem 1.5rem; border-radius: 0.4rem;
-    box-shadow: 0 0.3rem 0 var(--lagon-fonce);
-    transition: transform 0.08s, box-shadow 0.08s;
+    display: inline-flex; align-items: center; gap: 0.7rem;
+    background: var(--or); color: #241800; text-decoration: none;
+    font: 700 1.2rem/1 var(--pixel); padding: 1rem 1.6rem; border-radius: 0.9rem;
+    transition: box-shadow 0.2s, transform 0.08s;
   }
-  .bouton:hover { background: #3570B8; }
-  .bouton:active { transform: translateY(0.3rem); box-shadow: 0 0 0 var(--lagon-fonce); }
+  .bouton:hover { box-shadow: 0 0 1.6rem 0.2rem rgba(255, 211, 110, 0.35); }
+  .bouton:active { transform: translateY(2px); }
   .bouton svg { width: 1.2rem; height: 1.2rem; }
-  .precision { color: var(--gris); font-size: 0.95rem; line-height: 1.45; }
+  .precision { margin: 0; color: var(--brume); font-size: 0.95rem; line-height: 1.5; }
 
-  /* ---------- le faux bureau */
-  .scene { margin: 1rem 0 0; }
-  .ecran {
-    position: relative; height: 22rem; overflow: hidden;
-    background: var(--nuit);
-    border-radius: 0.75rem 0.75rem 0.5rem 0.5rem;
-    border: 0.4rem solid var(--abysse);
-    user-select: none;
+  /* la mer, où la baleine nage pour de vrai */
+  .mer { position: relative; height: 15rem; margin: 2.5rem -1.5rem 0 -4.5rem; }
+  #vagues { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  #baleine { position: absolute; left: 0; top: 0; cursor: pointer; image-rendering: pixelated; }
+  .couleurs { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0.5rem 0 0; }
+  .couleurs > span { color: var(--brume); font-size: 0.95rem; margin-right: 0.4rem; }
+  .pastille {
+    width: 2rem; height: 2rem; border-radius: 50%; border: 2px solid rgba(228, 242, 250, 0.25);
+    background: var(--c); cursor: pointer; padding: 0;
   }
-  .fenetre {
-    position: absolute; left: 6%; top: 12%; width: 42%; max-width: 22rem;
-    background: #fff; border-radius: 0.35rem; padding: 0.9rem 1rem;
-    font-size: 0.85rem; line-height: 1.5; color: var(--abysse);
-    box-shadow: 0 0.6rem 1.5rem rgba(5, 20, 40, 0.35);
-  }
-  .fenetre b { font-family: var(--pixel); color: var(--lagon-fonce); font-size: 1rem; }
-  .fenetre ul { margin: 0.4rem 0 0; padding: 0; list-style: none; }
-  .fenetre li::before { content: "☐ "; color: var(--gris); }
-  .fenetre li.fait::before { content: "☑ "; color: var(--lagon); }
-  .fenetre li.fait { color: var(--gris); text-decoration: line-through; }
-  .barre {
-    position: absolute; left: 0; right: 0; bottom: 0; height: 2.75rem;
-    background: var(--abysse); display: flex; align-items: center; justify-content: center; gap: 0.5rem;
-  }
-  .barre i { display: block; width: 1.6rem; height: 1.6rem; border-radius: 0.3rem; background: #2B5A86; }
-  .barre i:first-child { background: var(--lagon); }
-  .barre .heure { position: absolute; right: 1rem; color: #CFE3F2; font-size: 0.8rem; }
-  #baleine { position: absolute; bottom: 2.75rem; left: 0; cursor: pointer; image-rendering: pixelated; }
+  .pastille[aria-pressed="true"] { border-color: var(--ecume); box-shadow: 0 0 0 3px var(--abysse), 0 0 0 5px var(--lumiere); }
+  .pastille.dore { background: radial-gradient(circle at 35% 30%, #FFF1B8 0 18%, #D29A1A 45%, #8C6209); }
+
+  /* la bulle, la même que dans l'appli */
   .bulle {
-    position: absolute; max-width: 15rem; background: #fff; color: var(--abysse);
-    border: 2px solid var(--lagon-fonce); border-radius: 0.8rem;
-    padding: 0.5rem 0.8rem; font-size: 0.9rem; line-height: 1.4;
+    position: absolute; z-index: 3; max-width: 16rem;
+    background: var(--fosse); color: var(--ecume);
+    border: 2px solid var(--lumiere); border-radius: 1rem;
+    box-shadow: 0 0 0 4px rgba(28, 74, 99, 0.7);
+    padding: 0.65rem 0.95rem 0.65rem 1.2rem; font-size: 0.95rem; line-height: 1.45;
     opacity: 0; transition: opacity 0.2s; pointer-events: none;
   }
   .bulle.visible { opacity: 1; }
-  .bulle::after {
-    content: ""; position: absolute; left: 50%; bottom: -0.55rem; margin-left: -0.45rem;
-    border: 0.45rem solid transparent; border-top-color: var(--lagon-fonce); border-bottom: 0;
+  .bulle::before, .bulle::after {
+    content: ""; position: absolute; left: var(--q, 50%); border-radius: 50%;
+    border: 2px solid var(--lumiere); background: var(--fosse);
   }
-  .couleurs { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin-top: 1rem; }
-  .couleurs > span { color: var(--gris); font-size: 0.95rem; margin-right: 0.25rem; }
-  .pastille {
-    display: inline-flex; align-items: center; gap: 0.45rem;
-    background: #fff; border: 2px solid #CFE3F2; border-radius: 2rem;
-    padding: 0.3rem 0.8rem 0.3rem 0.35rem; font: inherit; font-size: 0.9rem; color: var(--abysse); cursor: pointer;
-  }
-  .pastille::before { content: ""; width: 1.2rem; height: 1.2rem; border-radius: 50%; background: var(--c); }
-  .pastille[aria-pressed="true"] { border-color: var(--lagon-fonce); font-weight: 700; }
+  .bulle::before { width: 0.75rem; height: 0.75rem; bottom: -1.15rem; margin-left: -0.37rem; }
+  .bulle::after { width: 0.5rem; height: 0.5rem; bottom: -1.85rem; margin-left: -0.25rem; }
+  .bulle i { position: absolute; width: 0.32rem; height: 0.32rem; top: 0.55rem; left: 0.6rem; border-radius: 50%; background: #7FA9C4; }
 
-  /* ---------- sections */
-  section { padding: 4rem 0 0; }
-  h2 { font: 700 clamp(1.9rem, 4.5vw, 2.6rem)/1.1 var(--pixel); margin: 0 0 1.5rem; color: var(--lagon-fonce); }
-  h3 { font: 700 1.25rem/1.3 var(--pixel); margin: 0 0 0.75rem; }
-  .deux { display: grid; grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr)); gap: 2rem 4rem; }
+  /* ---------- zones */
+  section { padding: 6rem 0 0; }
+  h2 { margin: 0 0 0.6rem; font: 700 clamp(2rem, 5vw, 3rem)/1.05 var(--pixel); color: var(--lumiere); }
+  .intro { margin: 0 0 2.5rem; max-width: 36rem; color: var(--brume); }
+  h3 { margin: 0; font: 600 1.05rem/1.35 var(--texte); color: var(--ecume); }
+
+  .organiser { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 3rem; align-items: start; }
   .liste { list-style: none; margin: 0; padding: 0; }
-  .liste li { padding: 0.7rem 0; border-top: 1px solid #CFE3F2; max-width: 34rem; }
-  .liste strong { display: block; }
-  .liste span { color: var(--gris); }
+  .liste li { padding: 1rem 0; border-top: 1px solid rgba(40, 85, 125, 0.7); }
+  .liste li:first-child { border-top: 0; padding-top: 0; }
+  .liste p { margin: 0.25rem 0 0; color: var(--brume); }
 
-  .etapes { list-style: none; margin: 0; padding: 0; counter-reset: etape; display: grid; gap: 1.75rem; max-width: 44rem; }
-  .etapes li { counter-increment: etape; display: grid; grid-template-columns: 3rem 1fr; gap: 1rem; }
+  /* aperçu de la fenêtre « Mes tâches » */
+  .fenetre { margin: 0; background: var(--abysse); border: 1px solid var(--courant); border-radius: 0.6rem; overflow: hidden; box-shadow: 0 1.5rem 3rem rgba(0, 0, 0, 0.35); }
+  .fenetre-titre { display: flex; align-items: center; gap: 0.5rem; padding: 0.55rem 0.9rem; background: #061423; font-size: 0.8rem; color: var(--brume); }
+  .fenetre-titre img { width: 1rem; height: 1rem; image-rendering: pixelated; }
+  .fenetre-corps { padding: 1.1rem 1.2rem 1.3rem; font-size: 0.92rem; }
+  .fenetre-corps .t { font: 700 1.3rem/1 var(--pixel); color: var(--lumiere); margin: 0 0 0.7rem; }
+  .vrac { background: var(--fosse); border: 1px solid var(--courant); border-radius: 0.3rem; padding: 0.55rem 0.75rem; color: var(--brume); font-size: 0.85rem; line-height: 1.55; margin-bottom: 0.9rem; }
+  .conseil { color: var(--or); font-weight: 600; margin: 0 0 0.6rem; }
+  .groupe { color: var(--lumiere); font-weight: 600; font-size: 0.85rem; margin: 0.7rem 0 0.25rem; }
+  .ligne { display: grid; grid-template-columns: 1.2rem 1fr auto; gap: 0.5rem; padding: 0.35rem 0.5rem; background: var(--fosse); border-radius: 0.25rem; margin-top: 2px; }
+  .ligne::before { content: ""; width: 0.75rem; height: 0.75rem; border: 1.5px solid var(--brume); border-radius: 2px; margin-top: 0.35rem; }
+  .ligne small { color: var(--brume); font-size: 0.8rem; }
+
+  .jouer { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 2.5rem 3rem; }
+  .jouer div { border-left: 2px solid var(--lumiere); padding-left: 1.1rem; }
+  .jouer p { margin: 0.35rem 0 0; color: var(--brume); }
+
+  .etapes { list-style: none; margin: 0; padding: 0; counter-reset: e; max-width: 42rem; }
+  .etapes li { counter-increment: e; position: relative; padding: 0 0 2.2rem 4rem; }
   .etapes li::before {
-    content: counter(etape);
-    font: 700 1.6rem/3rem var(--pixel); text-align: center;
-    width: 3rem; height: 3rem; border-radius: 0.4rem; background: var(--lagon); color: #fff;
+    content: counter(e); position: absolute; left: 0; top: -0.2rem;
+    width: 2.6rem; height: 2.6rem; border-radius: 50%; border: 2px solid var(--lumiere);
+    display: grid; place-items: center; font: 700 1.3rem/1 var(--pixel); color: var(--lumiere);
   }
-  .etapes p { margin: 0.25rem 0 0; }
-  .alerte { background: var(--sable); border-radius: 0.5rem; padding: 1rem 1.25rem; margin-top: 0.75rem; }
-  .alerte p { margin: 0; }
-  .alerte p + p { margin-top: 0.5rem; }
-  kbd { font: 700 0.9em var(--texte); background: #fff; border: 1px solid #D9C88F; border-radius: 0.25rem; padding: 0.05rem 0.4rem; }
+  .etapes li:not(:last-child)::after { content: ""; position: absolute; left: 1.25rem; top: 2.8rem; bottom: 0.4rem; width: 2px; background: var(--courant); }
+  .etapes p { margin: 0.3rem 0 0; color: var(--brume); }
+  .attention { margin-top: 0.9rem; padding: 0.9rem 1.1rem; border-radius: 0.6rem; background: rgba(255, 211, 110, 0.08); border: 1px solid rgba(255, 211, 110, 0.35); }
+  .attention p { margin: 0; color: var(--ecume); }
+  .attention p + p { margin-top: 0.45rem; }
+  kbd { font: 600 0.85em var(--texte); color: var(--or); border: 1px solid rgba(255, 211, 110, 0.5); border-radius: 0.3rem; padding: 0.05rem 0.4rem; white-space: nowrap; }
 
-  .questions details { border-top: 1px solid #CFE3F2; padding: 0.9rem 0; max-width: 44rem; }
-  .questions summary { cursor: pointer; font-weight: 700; }
-  .questions details p { margin: 0.5rem 0 0; color: var(--gris); }
+  .maj { max-width: 40rem; }
+  .maj p { margin: 0 0 1rem; color: var(--brume); }
+  .bulle.demo { position: relative; display: inline-block; opacity: 1; max-width: 22rem; margin: 0.5rem 0 2.6rem; border-color: var(--or); --q: 2.5rem; }
+  .bulle.demo::before, .bulle.demo::after { border-color: var(--or); }
+  .bulle.demo span { display: block; margin-top: 0.3rem; color: var(--or); font-weight: 600; font-size: 0.85rem; }
 
-  footer { margin-top: 5rem; padding: 2rem 0 3rem; border-top: 1px solid #CFE3F2; color: var(--gris); font-size: 0.95rem; }
-  footer p { margin: 0.25rem 0; }
+  .questions details { border-top: 1px solid rgba(40, 85, 125, 0.7); padding: 1rem 0; max-width: 42rem; }
+  .questions summary { cursor: pointer; font-weight: 400; color: var(--ecume); }
+  .questions summary::marker { color: var(--lumiere); }
+  .questions details p { margin: 0.5rem 0 0; color: var(--brume); }
 
-  @media (min-width: 60rem) {
-    .tete { grid-template-columns: 1.1fr 1fr; align-items: end; }
-  }
-  @media (max-width: 40rem) {
-    .ecran { height: 18rem; }
-    .fenetre { left: 5%; width: 80%; top: 8%; }
+  footer { padding: 7rem 0 3rem; color: var(--brume); font-size: 0.95rem; }
+  footer p { margin: 0.2rem 0; }
+
+  @media (max-width: 52rem) {
+    .page { padding: 0 1.25rem; }
+    .jauge { display: none; }
+    .mer { margin-left: -1.25rem; margin-right: -1.25rem; }
+    .organiser { grid-template-columns: minmax(0, 1fr); }
   }
   @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
@@ -150,95 +171,100 @@
 </style>
 </head>
 <body>
-<main class="page">
+<div class="jauge" id="jauge" aria-hidden="true"></div>
 
+<main class="page">
   <header class="tete">
-    <div>
-      <h1>Whalium</h1>
-      <p class="accroche">Une petite baleine en pixel art qui nage sur ton bureau Windows. Elle trie tes tâches, lance des pomodoros et te rappelle de boire de l'eau.</p>
-    </div>
-    <div class="telecharger-bloc">
-      <a class="bouton" id="telecharger" href="#installer" download>
+    <h1>Whalium</h1>
+    <p class="accroche">Une petite baleine qui nage sur ton bureau Windows. Elle trie tes tâches, garde tes idées et te rappelle de souffler un peu.</p>
+    <div class="action">
+      <a class="bouton" id="telecharger" href="#installer">
         <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M7 1h2v8h3l-4 4-4-4h3zM2 13h12v2H2z"/></svg>
         Télécharger Whalium
       </a>
-      <p class="precision"><span id="version">Dernière version</span><br>Gratuit, pour Windows 10 et 11</p>
+      <p class="precision"><span id="version">Dernière version</span>, gratuite<br>Pour Windows 10 et 11</p>
     </div>
   </header>
 
-  <div class="scene">
-    <div class="ecran" id="ecran" aria-label="Aperçu : Whalium nage sur un bureau Windows. Clique sur la baleine.">
-      <div class="fenetre" aria-hidden="true">
-        <b>Mes tâches</b>
-        <ul>
-          <li class="fait">Répondre au mail de Paul</li>
-          <li>Payer le loyer (demain)</li>
-          <li>Préparer la présentation</li>
-        </ul>
-      </div>
-      <div class="bulle" id="bulle" role="status"></div>
-      <canvas id="baleine" width="192" height="160" tabindex="0" role="button" aria-label="Caresser la baleine"></canvas>
-      <div class="barre" aria-hidden="true"><i></i><i></i><i></i><i></i><span class="heure" id="heure"></span></div>
-    </div>
-    <div class="couleurs" id="couleurs" role="group" aria-label="Couleur de la baleine">
-      <span>Essaie ses couleurs :</span>
-    </div>
+  <div class="mer" id="mer">
+    <div class="bulle" id="bulle" role="status"><i></i><span id="bulle-texte"></span></div>
+    <canvas id="baleine" width="168" height="140" tabindex="0" role="button" aria-label="Caresser la baleine"></canvas>
+    <canvas id="vagues" aria-hidden="true"></canvas>
+  </div>
+  <div class="couleurs" id="couleurs" role="group" aria-label="Couleur de la baleine">
+    <span>Sa couleur :</span>
   </div>
 
-  <section id="fonctions">
-    <h2>Ce qu'elle sait faire</h2>
-    <div class="deux">
-      <div>
-        <h3>Pour t'organiser</h3>
-        <ul class="liste">
-          <li><strong>Trier tes tâches</strong><span>Écris ta liste en vrac. Elle repère « demain », « urgent », « 30 min » et te dit par quoi commencer.</span></li>
-          <li><strong>Pomodoro</strong><span>25 minutes de concentration, puis une pause. Le temps restant s'affiche à côté d'elle.</span></li>
-          <li><strong>Rappels</strong><span>« Dans 20 minutes » ou « à 14 h 30 ». Elle saute et te le dit au bon moment.</span></li>
-          <li><strong>Notes rapides</strong><span>Une idée ? Un clic droit, tu l'écris, elle la range.</span></li>
-          <li><strong>Favoris et rangement</strong><span>Ouvre tes applis et dossiers préférés, et range ton dossier Téléchargements par type de fichier. Le rangement s'annule en un clic.</span></li>
-          <li><strong>Veille sur ton PC</strong><span>Elle te prévient quand la batterie est faible ou quand la mémoire sature.</span></li>
-        </ul>
-      </div>
-      <div>
-        <h3>Pour t'amuser</h3>
-        <ul class="liste">
-          <li><strong>Inonder l'écran</strong><span>L'eau monte, des bulles remontent, et elle flotte à la surface. Tu peux continuer à travailler en dessous.</span></li>
-          <li><strong>Coup de queue</strong><span>Elle saute et retombe de tout son poids : l'écran se fissure. Pour de faux, rassure-toi.</span></li>
-          <li><strong>Sept couleurs</strong><span>Bleu, rose, vert, rouge, jaune, violet, et doré avec des étincelles.</span></li>
-          <li><strong>Une vraie personnalité</strong><span>Elle se balade, te suit, fait la sieste et bavarde. Si tu la lâches de haut, gare à l'écran.</span></li>
-        </ul>
-      </div>
+  <section id="organiser" data-profondeur="200">
+    <h2>Elle t'aide à t'organiser</h2>
+    <p class="intro">Un clic droit sur la baleine ouvre ses outils. Tout reste sur ton PC.</p>
+    <div class="organiser">
+      <ul class="liste">
+        <li><h3>Trier tes tâches</h3><p>Écris ta liste en vrac. Elle repère « demain », « urgent » ou « 30 min » et te dit par quoi commencer.</p></li>
+        <li><h3>Pomodoro</h3><p>25 minutes de concentration, puis une pause. Le temps restant flotte à côté d'elle.</p></li>
+        <li><h3>Rappels</h3><p>« Dans 20 minutes » ou « à 14 h 30 ». Elle saute et te le dit au bon moment.</p></li>
+        <li><h3>Notes rapides</h3><p>Une idée en tête ? Tu l'écris, elle la range dans un fichier.</p></li>
+        <li><h3>Favoris et rangement</h3><p>Ouvre tes applis préférées en un clic et range ton dossier Téléchargements par type de fichier. Le rangement s'annule en un clic.</p></li>
+        <li><h3>Veille sur ton PC</h3><p>Elle te prévient quand la batterie faiblit ou que la mémoire sature.</p></li>
+      </ul>
+      <figure class="fenetre" aria-label="Exemple : la fenêtre Mes tâches après le tri">
+        <div class="fenetre-titre"><img src="icone.png" alt="">Whalium · Mes tâches</div>
+        <div class="fenetre-corps">
+          <p class="t">Mes tâches</p>
+          <div class="vrac">ranger le bureau<br>payer le loyer demain<br>appeler le dentiste 10 min<br>préparer la présentation urgent 2h</div>
+          <p class="conseil">Commence par : « payer le loyer »</p>
+          <p class="groupe">1 · À faire en premier</p>
+          <div class="ligne"><span>payer le loyer</span><small>demain</small></div>
+          <div class="ligne"><span>préparer la présentation</span><small>2 h, urgent</small></div>
+          <p class="groupe">2 · Victoires rapides</p>
+          <div class="ligne"><span>appeler le dentiste</span><small>10 min</small></div>
+          <p class="groupe">3 · Ensuite</p>
+          <div class="ligne"><span>ranger le bureau</span><small></small></div>
+        </div>
+      </figure>
     </div>
   </section>
 
-  <section id="installer">
-    <h2>Installer Whalium</h2>
+  <section id="jouer" data-profondeur="1000">
+    <h2>Et elle sait s'amuser</h2>
+    <p class="intro">Les effets sont dessinés par-dessus ton écran. Rien n'est abîmé, et tes clics passent au travers.</p>
+    <div class="jouer">
+      <div><h3>Inonder l'écran</h3><p>L'eau monte, des bulles remontent, et elle flotte à la surface. Tout redescend au bout de quelques secondes.</p></div>
+      <div><h3>Coup de queue</h3><p>Elle saute et retombe de tout son poids. L'écran se fissure en toile d'araignée.</p></div>
+      <div><h3>Sept couleurs</h3><p>Bleu, rose, vert, rouge, jaune, violet, et doré avec des étincelles.</p></div>
+      <div><h3>Sa vie à elle</h3><p>Elle se balade, suit ta souris, fait la sieste et bavarde. Lâche-la de haut, et gare à l'écran.</p></div>
+    </div>
+  </section>
+
+  <section id="installer" data-profondeur="2500">
+    <h2>L'installer</h2>
+    <p class="intro">Trois étapes, environ une minute.</p>
     <ol class="etapes">
-      <li><div><h3>Télécharge le fichier</h3><p>Clique sur « Télécharger Whalium » en haut de la page. Tu obtiens <b>Whalium.exe</b> (environ 13 Mo).</p></div></li>
+      <li><h3>Télécharge Whalium.exe</h3><p>Avec le bouton jaune en haut de la page. Le fichier fait environ 13 Mo.</p></li>
       <li>
-        <div>
-          <h3>Ouvre-le, même si Windows hésite</h3>
-          <p>Whalium est gratuit et fait maison : il n'a pas de signature numérique payante. Windows peut donc afficher un avertissement la première fois.</p>
-          <div class="alerte">
-            <p>Si tu vois « Windows a protégé votre ordinateur » : clique sur <kbd>Informations complémentaires</kbd>, puis sur <kbd>Exécuter quand même</kbd>.</p>
-            <p>Si ton navigateur bloque le téléchargement, choisis « Conserver » dans la liste de ses téléchargements.</p>
-          </div>
+        <h3>Ouvre-le, même si Windows hésite</h3>
+        <p>Whalium est gratuit et fait maison, sans signature numérique payante. Windows peut donc se méfier la première fois.</p>
+        <div class="attention">
+          <p>Si tu vois « Windows a protégé votre ordinateur », clique sur <kbd>Informations complémentaires</kbd> puis <kbd>Exécuter quand même</kbd>.</p>
+          <p>Si ton navigateur bloque le téléchargement, choisis « Conserver » dans sa liste de téléchargements.</p>
         </div>
       </li>
-      <li><div><h3>Laisse-la s'installer</h3><p>Au premier lancement, une fenêtre de bienvenue propose de l'installer, de créer un raccourci sur le bureau et de la lancer au démarrage de Windows. Clique sur « C'est parti ! ».</p></div></li>
+      <li><h3>Laisse-la s'installer</h3><p>Au premier lancement, elle propose de s'installer, de créer un raccourci sur le bureau et de se lancer avec Windows. Clique sur « C'est parti ! ».</p></li>
     </ol>
   </section>
 
-  <section id="maj">
+  <section id="maj" class="maj" data-profondeur="3200">
     <h2>Les mises à jour</h2>
-    <p style="max-width: 40rem">Quand une nouvelle version sort, Whalium te le dit dans une bulle. Clique dessus : elle télécharge la nouvelle version, vérifie qu'elle n'est pas abîmée, se remplace et redémarre. Tes tâches, notes et réglages restent en place.</p>
+    <p>Quand une nouvelle version sort, Whalium te prévient avec une bulle dorée :</p>
+    <div class="bulle demo" aria-hidden="true"><i></i>Nouvelle version disponible !<span>▸ clique sur la bulle</span></div>
+    <p>Un clic, et elle télécharge la nouvelle version, vérifie qu'elle est intacte, se remplace et redémarre. Tes tâches, tes notes et tes réglages ne bougent pas.</p>
   </section>
 
-  <section id="questions" class="questions">
+  <section id="questions" class="questions" data-profondeur="4000">
     <h2>Questions</h2>
     <details>
-      <summary>Est-ce que mes tâches et mes notes partent sur Internet ?</summary>
-      <p>Non. Tout reste sur ton PC, dans le dossier Documents\Whalium. Whalium ne se connecte à Internet que pour vérifier s'il existe une nouvelle version.</p>
+      <summary>Mes tâches et mes notes partent-elles sur Internet ?</summary>
+      <p>Non. Tout reste sur ton PC, dans Documents\Whalium. Whalium ne se connecte à Internet que pour vérifier s'il existe une nouvelle version.</p>
     </details>
     <details>
       <summary>Ça marche sur Mac ou sur téléphone ?</summary>
@@ -250,7 +276,7 @@
     </details>
     <details>
       <summary>Comment l'empêcher de se lancer au démarrage ?</summary>
-      <p>Clic droit sur la baleine, puis Réglages, puis décoche « Lancer au démarrage de Windows ». Tu peux aussi le faire dans le Gestionnaire des tâches, onglet « Applications de démarrage ».</p>
+      <p>Clic droit sur la baleine, Réglages, puis décoche « Lancer au démarrage de Windows ». Ça marche aussi depuis le Gestionnaire des tâches, onglet « Applications de démarrage ».</p>
     </details>
     <details>
       <summary>Comment la désinstaller ?</summary>
@@ -259,8 +285,8 @@
   </section>
 
   <footer>
-    <p>Whalium est un petit projet personnel, gratuit.</p>
-    <p><a id="code" href="#">Voir le code source et toutes les versions</a></p>
+    <p>Tu as touché le fond. Whalium est un petit projet personnel et gratuit.</p>
+    <p><a id="code" href="#">Le code source et toutes les versions</a></p>
   </footer>
 </main>
 
@@ -268,16 +294,47 @@
 // Dépôt GitHub où sont publiées les versions
 const DEPOT = "NS-t0/whalium";
 
-if (!DEPOT.startsWith("__")) {
-  document.getElementById("telecharger").href = `https://github.com/${DEPOT}/releases/latest/download/Whalium.exe`;
-  document.getElementById("code").href = `https://github.com/${DEPOT}`;
-  fetch(`https://api.github.com/repos/${DEPOT}/releases/latest`)
-    .then(r => r.ok ? r.json() : null)
-    .then(d => { if (d && d.tag_name) document.getElementById("version").textContent = "Version " + d.tag_name.replace(/^v/i, ""); })
-    .catch(() => {});
-}
+document.getElementById("telecharger").href = `https://github.com/${DEPOT}/releases/latest/download/Whalium.exe`;
+document.getElementById("code").href = `https://github.com/${DEPOT}`;
+fetch(`https://api.github.com/repos/${DEPOT}/releases/latest`)
+  .then(r => r.ok ? r.json() : null)
+  .then(d => { if (d && d.tag_name) document.getElementById("version").textContent = "Version " + d.tag_name.replace(/^v/i, ""); })
+  .catch(() => {});
 
-// ---------- la baleine (même dessin que dans l'appli)
+const reduit = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// ---------- jauge de profondeur
+const jauge = document.getElementById("jauge");
+const zones = [...document.querySelectorAll("[data-profondeur]")];
+const PROF_MAX = 4000;
+[0, ...zones.map(z => +z.dataset.profondeur)].forEach(p => {
+  const s = document.createElement("span");
+  s.textContent = p ? p + " m" : "surface";
+  s.style.top = (p / PROF_MAX * 100) + "%";
+  jauge.appendChild(s);
+});
+const curseur = document.createElement("span");
+curseur.className = "curseur";
+jauge.appendChild(curseur);
+function majJauge() {
+  const doc = document.documentElement;
+  const max = doc.scrollHeight - innerHeight;
+  // profondeur interpolée entre les zones, selon l'endroit où l'on lit
+  const repere = scrollY + innerHeight * 0.2;
+  const points = [[0, 0], ...zones.map(z => [z.offsetTop, +z.dataset.profondeur]), [doc.scrollHeight, PROF_MAX]];
+  let p = PROF_MAX;
+  for (let i = 0; i < points.length - 1; i++) {
+    const [y0, p0] = points[i], [y1, p1] = points[i + 1];
+    if (repere < y1) { p = p0 + (p1 - p0) * Math.max(0, repere - y0) / (y1 - y0); break; }
+  }
+  if (scrollY < 4) p = 0;
+  if (max > 0 && scrollY >= max - 2) p = PROF_MAX;
+  curseur.style.top = (p / PROF_MAX * 100) + "%";
+  curseur.textContent = Math.round(p) + " m";
+}
+addEventListener("scroll", majJauge, { passive: true });
+
+// ---------- la baleine (le même dessin que dans l'appli)
 const R = (s, n) => s.repeat(n);
 const BALEINE = Array.from({ length: 5 }, () => R(".", 24)).concat([
   "." + "DD" + R(".", 10) + R("D", 6) + R(".", 5),
@@ -292,7 +349,7 @@ const BALEINE = Array.from({ length: 5 }, () => R(".", 24)).concat([
   "......" + R("D", 16) + "..",
 ]);
 const PALETTE = { B: "#3D7CC9", D: "#1F4F8A", L: "#CDEBFA", K: "#10233A", W: "#FFFFFF", P: "#F4A3B5",
-  A: "#4FB3E8", E: "#2C8AD0", a: "#CFF1FF", S: "#9AD9F8", Y: "#FFFFFF", G: "#FFE680" };
+  S: "#9AD9F8", Y: "#FFFFFF", G: "#FFE680" };
 const COULEURS = {
   bleu: ["Bleu", {}],
   rose: ["Rose", { B: "#F28DB5", D: "#B04A78", L: "#FFE1EE", P: "#E0567F" }],
@@ -311,39 +368,49 @@ const ETINCELLES = [
   [[2, 3], [9, 1], [8, 16], [4, 21]], [[1, 9], [3, 22], [12, 9], [5, 6]],
   [[4, 1], [6, 23], [10, 14], [1, 11]], [[0, 21], [11, 1], [9, 8], [3, 7]],
 ];
-function eau(phase) {
-  const lignes = [];
-  for (let r = 0; r < 5; r++) {
-    const bord = [0, 0, 1, 2, 4][r];
-    let l = "";
-    for (let c = 0; c < 24; c++) {
-      if (c < bord || c > 23 - bord) { l += "."; continue; }
-      const crete = 0.9 + 0.9 * Math.sin(c * 0.75 + phase * Math.PI / 2);
-      l += r + 0.5 < crete ? "." : r < crete + 0.9 ? "a" : r >= 3 ? "E" : "A";
-    }
-    lignes.push(l);
-  }
-  return lignes;
-}
 
+const mer = document.getElementById("mer");
+const vagues = document.getElementById("vagues");
+const vctx = vagues.getContext("2d");
 const toile = document.getElementById("baleine");
 const ctx = toile.getContext("2d");
-const ecran = document.getElementById("ecran");
 const bulle = document.getElementById("bulle");
-const reduit = matchMedia("(prefers-reduced-motion: reduce)").matches;
-let echelle = 8, x = 40, sens = 1, cible = 300, y = 0, vy = 0, couleur = "bleu";
+const bulleTexte = document.getElementById("bulle-texte");
+let ech = 7, x = 80, sens = 1, cible = 400, saut = 0, vy = 0, couleur = "bleu";
 let debutSouffle = -10, finClignement = 0, prochainClignement = 2, finBulle = 0, pause = 0;
+let niveau = 0;   // hauteur de la surface de l'eau dans la mer
 
-function dessiner(t) {
+function hauteurVague(px, t) {
+  return Math.sin(px / 70 + t * 1.6) * 5 + Math.sin(px / 31 - t * 1.1) * 2.5;
+}
+
+function dessinerMer(t) {
+  const w = vagues.width, h = vagues.height;
+  vctx.clearRect(0, 0, w, h);
+  const grad = vctx.createLinearGradient(0, niveau, 0, h);
+  grad.addColorStop(0, "rgba(79, 179, 232, 0.45)");
+  grad.addColorStop(1, "rgba(11, 43, 71, 0)");
+  vctx.fillStyle = grad;
+  vctx.beginPath();
+  vctx.moveTo(0, h);
+  for (let px = 0; px <= w + 6; px += 6) vctx.lineTo(px, niveau + hauteurVague(px, t));
+  vctx.lineTo(w, h);
+  vctx.fill();
+  vctx.strokeStyle = "#CFF1FF";
+  vctx.lineWidth = 3;
+  vctx.beginPath();
+  for (let px = 0; px <= w + 6; px += 6) vctx[px ? "lineTo" : "moveTo"](px, niveau + hauteurVague(px, t));
+  vctx.stroke();
+}
+
+function dessinerBaleine(t) {
   const g = BALEINE.map(l => l.split(""));
   const mettre = (r, c, v) => { if (g[r]) g[r][c] = v; };
-  const enMouvement = pause <= t && !reduit;
-  const pose = y < 0 || t < pause ? "content" : t < finClignement ? "cligne" : "base";
+  const pose = saut < 0 || t < pause ? "content" : t < finClignement ? "cligne" : "base";
   POSES[pose].forEach(([r, c, v]) => mettre(r, c, v));
-  if (enMouvement && Math.floor(t * 5) % 2) QUEUE.forEach(([r, c, v]) => mettre(r, c, v));
+  if (!reduit && t >= pause && Math.floor(t * 5) % 2) QUEUE.forEach(([r, c, v]) => mettre(r, c, v));
   const s = t - debutSouffle;
   if (s < 1) SOUFFLE.forEach(([r, c]) => (s > 0.15 || r >= 3) && mettre(r, c, "S"));
-  eau(Math.floor(t * 4) % 4).forEach(l => g.push(l.split("")));
   const pal = { ...PALETTE, ...COULEURS[couleur][1] };
   if (couleur === "dore") {
     REFLET.forEach(([r, c]) => g[r][c] === "B" && (g[r][c] = "H"));
@@ -360,13 +427,12 @@ function dessiner(t) {
   g.forEach((l, r) => l.forEach((ch, c) => {
     if (ch === ".") return;
     ctx.fillStyle = pal[ch];
-    const cc = sens > 0 ? c : 23 - c;
-    ctx.fillRect(cc * echelle, r * echelle, echelle, echelle);
+    ctx.fillRect((sens > 0 ? c : 23 - c) * ech, r * ech, ech, ech);
   }));
 }
 
-function dire(texte, secondes = 3) {
-  bulle.textContent = texte;
+function dire(texte, secondes = 3.2) {
+  bulleTexte.textContent = texte;
   bulle.classList.add("visible");
   finBulle = performance.now() / 1000 + secondes;
 }
@@ -377,7 +443,7 @@ let iPhrase = 0;
 function caresser() {
   const t = performance.now() / 1000;
   debutSouffle = t;
-  if (y === 0 && !reduit) vy = -9;
+  if (saut === 0 && !reduit) vy = -10;
   pause = t + 1.2;
   dire(PHRASES[iPhrase++ % PHRASES.length]);
   if (reduit) boucle(performance.now());
@@ -385,18 +451,24 @@ function caresser() {
 toile.addEventListener("click", caresser);
 toile.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); caresser(); } });
 
-function placer() {
+function placer(t) {
+  // elle flotte : son ventre suit la vague juste sous elle
+  const flot = reduit ? 0 : hauteurVague(x + toile.width / 2, t);
+  const y = niveau - 13 * ech + flot + saut;   // le ventre trempe dans l'eau
   toile.style.transform = `translate(${x}px, ${y}px)`;
-  const bx = Math.max(8, Math.min(ecran.clientWidth - bulle.offsetWidth - 8, x + toile.width / 2 - bulle.offsetWidth / 2));
+  const bw = bulle.offsetWidth;
+  const centre = x + toile.width / 2;
+  const bx = Math.max(12, Math.min(mer.clientWidth - bw - 12, centre - bw / 2));
   bulle.style.left = bx + "px";
-  bulle.style.bottom = `calc(2.75rem + ${toile.height - 14 - y}px)`;
+  bulle.style.top = (y - bulle.offsetHeight - 22) + "px";
+  bulle.style.setProperty("--q", Math.max(18, Math.min(bw - 18, centre - bx)) + "px");
 }
 
 function boucle(ms) {
   const t = ms / 1000;
-  const max = ecran.clientWidth - toile.width;
+  const max = mer.clientWidth - toile.width;
   if (!reduit && t >= pause) {
-    x += 1.4 * sens;
+    x += 1.3 * sens;
     if ((sens > 0 && x >= cible) || (sens < 0 && x <= cible)) {
       pause = t + 1.5 + Math.random() * 2.5;
       cible = Math.random() * max;
@@ -404,28 +476,34 @@ function boucle(ms) {
     }
   }
   x = Math.max(0, Math.min(max, x));
-  if (y < 0 || vy) { vy += 0.8; y = Math.min(0, y + vy); if (y === 0) vy = 0; }
+  if (saut < 0 || vy) { vy += 0.8; saut = Math.min(0, saut + vy); if (saut === 0) vy = 0; }
   if (t > prochainClignement) { finClignement = t + 0.15; prochainClignement = t + 2 + Math.random() * 4; }
   if (t > finBulle) bulle.classList.remove("visible");
-  dessiner(t);
-  placer();
+  dessinerMer(reduit ? 0 : t);
+  dessinerBaleine(t);
+  placer(t);
   if (!reduit) requestAnimationFrame(boucle);
 }
 
 function redimensionner() {
-  echelle = ecran.clientWidth < 500 ? 6 : 8;
-  toile.width = 24 * echelle;
-  toile.height = 20 * echelle;
+  ech = mer.clientWidth < 600 ? 5 : 7;
+  toile.width = 24 * ech;
+  toile.height = 20 * ech;
+  vagues.width = mer.clientWidth;
+  vagues.height = mer.clientHeight;
+  niveau = mer.clientHeight * 0.62;
+  majJauge();
+  if (reduit) boucle(performance.now());
 }
-addEventListener("resize", () => { redimensionner(); if (reduit) boucle(performance.now()); });
-redimensionner();
+addEventListener("resize", redimensionner);
 
 const groupe = document.getElementById("couleurs");
 Object.entries(COULEURS).forEach(([cle, [nom, pal]]) => {
   const b = document.createElement("button");
-  b.className = "pastille";
+  b.className = "pastille" + (cle === "dore" ? " dore" : "");
   b.type = "button";
-  b.textContent = nom;
+  b.title = nom;
+  b.setAttribute("aria-label", nom);
   b.style.setProperty("--c", pal.B || PALETTE.B);
   b.setAttribute("aria-pressed", cle === couleur);
   b.addEventListener("click", () => {
@@ -437,12 +515,8 @@ Object.entries(COULEURS).forEach(([cle, [nom, pal]]) => {
   groupe.appendChild(b);
 });
 
-const heure = document.getElementById("heure");
-const majHeure = () => heure.textContent = new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
-majHeure();
-setInterval(majHeure, 30000);
-
-x = Math.min(60, ecran.clientWidth - toile.width);
+redimensionner();
+x = Math.min(mer.clientWidth * 0.55, mer.clientWidth - toile.width);
 setTimeout(() => dire("Coucou ! Clique-moi."), 900);
 requestAnimationFrame(boucle);
 </script>

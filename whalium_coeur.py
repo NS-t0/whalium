@@ -249,6 +249,19 @@ BRAVOS = [
 
 
 # ------------------------------------------------------------------ bulle
+# Thème des abysses, partagé avec les fenêtres d'outils
+ABYSSE = "#0B1F33"        # fond des fenêtres
+FOSSE = "#12304D"         # champs, listes
+COURANT = "#28557D"       # bordures
+ECUME = "#E4F2FA"         # texte
+BRUME = "#8FB0C8"         # texte secondaire
+LUMIERE = "#5EE6D0"       # accent bioluminescent
+OR = "#FFD36E"            # ce qui est cliquable / important
+
+BULLE_FOND, BULLE_TEXTE, BULLE_LUEUR, BULLE_OR = "#0E2A44", ECUME, LUMIERE, OR
+BULLE_HALO, BULLE_REFLET = "#1C4A63", "#7FA9C4"
+
+
 def rect_arrondi(c, x1, y1, x2, y2, r, **kw):
     pts = [x1 + r, y1, x2 - r, y1, x2, y1, x2, y1 + r, x2, y2 - r, x2, y2,
            x2 - r, y2, x1 + r, y2, x1, y2, x1, y2 - r, x1, y1 + r, x1, y1]
@@ -266,7 +279,9 @@ class Bulle:
         self.c.pack()
         self.c.bind("<Button-1>", lambda e: self.clic())
         self.police = tkfont.Font(family="Segoe UI", size=10)
+        self.police_aide = tkfont.Font(family="Segoe UI Semibold", size=9)
         self.taille = (1, 1)
+        self.dx = 0
         self.fin = 0.0
         self.visible = False
         self.action = None          # ce qui se passe quand on clique sur la bulle
@@ -279,25 +294,39 @@ class Bulle:
             action()
 
     def dire(self, texte, secondes=4.0, action=None):
+        """Bulle des abysses : fond bleu nuit, bord lumineux, et une traînée de
+        bulles d'air qui descend vers la baleine. Cliquable : bord doré."""
         self.action = action
         c = self.c
         c.delete("all")
-        pad, queue, rayon, trait = round(10 * U), round(9 * U), round(10 * U), max(2, round(2 * U))
+        pad, rayon, trait = round(12 * U), round(14 * U), max(2, round(2 * U))
+        queue = round(32 * U)
+        lueur = BULLE_OR if action else BULLE_LUEUR
         t = c.create_text(pad + trait, pad + trait, text=texte, anchor="nw",
-                          width=round(250 * U), font=self.police, fill="#10233A")
+                          width=round(250 * U), font=self.police, fill=BULLE_TEXTE, tags="texte")
         _, _, x2, y2 = c.bbox(t)
-        w, h = x2 + pad + trait, y2 + pad + trait
-        fond = "#FFF6D6" if action else "white"     # bulle cliquable : fond doré
+        if action:      # une invitation à cliquer, sous le texte
+            y2 = c.bbox(c.create_text(pad + trait, y2 + round(5 * U), anchor="nw",
+                                      text="▸ clique sur la bulle", font=self.police_aide,
+                                      fill=BULLE_OR, tags="texte"))[3]
+        w, h = max(x2, round(70 * U)) + pad + trait, y2 + pad + trait
+        # halo doux autour, puis le corps de la bulle
+        rect_arrondi(c, 0, 0, w, h, rayon + trait, fill=BULLE_HALO, outline="")
         rect_arrondi(c, trait, trait, w - trait, h - trait, rayon,
-                     fill=fond, outline="#1F4F8A", width=trait)
-        cx, q, yb = w // 2, round(7 * U), h - trait
-        c.create_polygon(cx - q, yb - trait, cx + q, yb - trait, cx, yb + queue - trait,
-                         fill=fond, outline="#1F4F8A", width=trait)
-        c.create_line(cx - q + trait, yb - trait, cx + q - trait, yb - trait,
-                      fill=fond, width=trait + 1)
-        c.tag_raise(t)
+                     fill=BULLE_FOND, outline=lueur, width=trait)
+        # reflet, comme sur une vraie bulle
+        r = round(3 * U)
+        c.create_oval(rayon, trait + 2 * r, rayon + 2 * r, trait + 4 * r, fill=BULLE_REFLET, outline="")
+        # bulles d'air vers la baleine (repositionnées dans suivre)
+        y = h
+        for rb in (round(5 * U), round(3.5 * U), round(2.5 * U)):
+            c.create_oval(-rb, y, rb, y + 2 * rb, outline=lueur, width=max(1, round(1.5 * U)),
+                          fill=BULLE_FOND, tags="queue")
+            y += 2 * rb + round(2 * U)
+        c.tag_raise("texte")
         c.config(width=w, height=h + queue)
         self.taille = (w, h + queue)
+        self.dx = 0
         self.fin = time.monotonic() + secondes
         if not self.visible:
             self.win.deiconify()
@@ -317,6 +346,11 @@ class Bulle:
         w, h = self.taille
         bx = int(min(max(cx - w / 2, zone[0]), zone[2] - w))
         by = int(max(haut - h + 4 * U, zone[1]))
+        # la traînée de bulles pointe toujours vers la baleine, même si la bulle est décalée
+        dx = int(min(max(cx - bx, 16 * U), w - 16 * U))
+        if dx != self.dx:
+            self.c.move("queue", dx - self.dx, 0)
+            self.dx = dx
         self.win.geometry(f"{w}x{h}+{bx}+{by}")
 
 

@@ -22,7 +22,7 @@ try:
 except ImportError:
     winsound = None
 
-from whalium_coeur import U, W, H
+from whalium_coeur import U, W, H, ABYSSE, FOSSE, COURANT, ECUME, BRUME, LUMIERE, OR
 
 # ================================================================== dossiers et stockage
 
@@ -90,7 +90,7 @@ def bip():
 
 # ================================================================== style des fenêtres
 
-OCEAN, MARINE, BLEU, TEXTE, GRIS = "#EAF6FD", "#1F4F8A", "#3D7CC9", "#10233A", "#6B7C8C"
+OCEAN, TEXTE, GRIS = ABYSSE, ECUME, BRUME      # thème des abysses (voir whalium_coeur)
 
 
 def appliquer_style(root):
@@ -99,20 +99,61 @@ def appliquer_style(root):
         s.theme_use("clam")
     except tk.TclError:
         pass
-    s.configure(".", font=("Segoe UI", 10), background=OCEAN, foreground=TEXTE)
-    s.configure("TFrame", background=OCEAN)
-    s.configure("TLabel", background=OCEAN, foreground=TEXTE)
-    s.configure("Titre.TLabel", font=("Segoe UI Semibold", 14), foreground=MARINE)
-    s.configure("Aide.TLabel", font=("Segoe UI", 9), foreground=GRIS)
-    s.configure("Gras.TLabel", font=("Segoe UI Semibold", 10), foreground=MARINE)
-    s.configure("TButton", padding=(10, 5), background="white", bordercolor="#B9D6EA")
-    s.map("TButton", background=[("active", "#DDEEFA"), ("disabled", "#F2F6F9")])
-    s.configure("Accent.TButton", background=BLEU, foreground="white", bordercolor=MARINE)
-    s.map("Accent.TButton", background=[("active", MARINE)], foreground=[("disabled", "#DDE6EE")])
-    s.configure("Treeview", rowheight=int(26 * U), background="white", fieldbackground="white")
-    s.configure("Treeview.Heading", font=("Segoe UI Semibold", 9), background="#D6EBF8")
-    s.configure("TRadiobutton", background=OCEAN)
-    s.configure("TCheckbutton", background=OCEAN)
+    police = ("Segoe UI", 10)
+    s.configure(".", font=police, background=ABYSSE, foreground=ECUME, bordercolor=COURANT,
+                lightcolor=ABYSSE, darkcolor=ABYSSE, troughcolor=FOSSE, focuscolor=LUMIERE,
+                selectbackground="#1D5A7A", selectforeground=ECUME, insertcolor=ECUME,
+                fieldbackground=FOSSE, arrowcolor=BRUME)
+    s.configure("TFrame", background=ABYSSE)
+    s.configure("TLabel", background=ABYSSE, foreground=ECUME)
+    s.configure("Titre.TLabel", font=("Segoe UI Semibold", 15), foreground=LUMIERE)
+    s.configure("Aide.TLabel", font=("Segoe UI", 9), foreground=BRUME)
+    s.configure("Gras.TLabel", font=("Segoe UI Semibold", 10), foreground=OR)
+    s.configure("TButton", padding=(12, 6), background=FOSSE, foreground=ECUME,
+                bordercolor=COURANT, lightcolor=FOSSE, darkcolor=FOSSE)
+    s.map("TButton", background=[("disabled", ABYSSE), ("pressed", "#0E2740"), ("active", "#1A4266")],
+          foreground=[("disabled", "#4F6D85")], bordercolor=[("focus", LUMIERE), ("active", "#3C739F")])
+    s.configure("Accent.TButton", background=LUMIERE, foreground="#062234", bordercolor=LUMIERE,
+                lightcolor=LUMIERE, darkcolor=LUMIERE, font=("Segoe UI Semibold", 10))
+    s.map("Accent.TButton", background=[("disabled", "#2B5E63"), ("pressed", "#3FC4AF"), ("active", "#8AF0DF")],
+          foreground=[("disabled", "#0B1F33")], bordercolor=[("active", "#8AF0DF")])
+    s.configure("TEntry", fieldbackground=FOSSE, foreground=ECUME, padding=4)
+    s.map("TEntry", bordercolor=[("focus", LUMIERE)], lightcolor=[("focus", LUMIERE)])
+    s.configure("TSpinbox", fieldbackground=FOSSE, foreground=ECUME, background=FOSSE, padding=3)
+    s.map("TSpinbox", bordercolor=[("focus", LUMIERE)], lightcolor=[("focus", LUMIERE)])
+    s.configure("Treeview", rowheight=int(28 * U), background=FOSSE, fieldbackground=FOSSE,
+                foreground=ECUME, bordercolor=COURANT)
+    s.map("Treeview", background=[("selected", "#1D5A7A")], foreground=[("selected", "#FFFFFF")])
+    s.configure("Treeview.Heading", font=("Segoe UI Semibold", 9), background=ABYSSE,
+                foreground=BRUME, bordercolor=COURANT, lightcolor=ABYSSE, darkcolor=ABYSSE)
+    s.map("Treeview.Heading", background=[("active", FOSSE)])
+    s.configure("Vertical.TScrollbar", background=FOSSE, troughcolor=ABYSSE, bordercolor=ABYSSE,
+                lightcolor=FOSSE, darkcolor=FOSSE, arrowcolor=BRUME)
+    s.map("Vertical.TScrollbar", background=[("active", COURANT)])
+    for w in ("TRadiobutton", "TCheckbutton"):
+        s.configure(w, background=ABYSSE, foreground=ECUME, indicatorbackground=FOSSE,
+                    indicatorforeground=LUMIERE, upperbordercolor=COURANT, lowerbordercolor=COURANT)
+        s.map(w, background=[("active", ABYSSE)], indicatorbackground=[("selected", FOSSE)])
+    # les zones de texte classiques (tk.Text) prennent aussi le thème
+    for cle, val in (("*Text.background", FOSSE), ("*Text.foreground", ECUME),
+                     ("*Text.insertBackground", LUMIERE), ("*Text.selectBackground", "#1D5A7A"),
+                     ("*Text.highlightColor", LUMIERE), ("*Text.highlightBackground", COURANT),
+                     ("*Listbox.background", FOSSE), ("*Listbox.foreground", ECUME)):
+        root.option_add(cle, val)
+
+
+def barre_sombre(win):
+    """Barre de titre sombre (Windows 10 20H1 et plus), pour aller avec le thème."""
+    try:
+        win.update_idletasks()
+        hwnd = ctypes.windll.user32.GetParent(win.winfo_id())
+        oui = ctypes.c_int(1)
+        for attr in (20, 19):    # DWMWA_USE_IMMERSIVE_DARK_MODE (récent, puis ancien)
+            if ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, attr, ctypes.byref(oui),
+                                                          ctypes.sizeof(oui)) == 0:
+                break
+    except Exception:
+        pass
 
 
 class Panneau:
@@ -123,7 +164,8 @@ class Panneau:
         self.app, self.cle = app, cle
         self.win = w = tk.Toplevel(app.root)
         w.title(f"Whalium · {titre}")
-        w.configure(bg=OCEAN)
+        w.configure(bg=ABYSSE)
+        barre_sombre(w)
         lw, lh = int(largeur * U), int(hauteur * U)
         zx0, zy0, zx1, zy1 = app.zone
         x = int(min(max(app.x + W / 2 - lw / 2, zx0 + 10), zx1 - lw - 10))
@@ -381,8 +423,8 @@ class FenetreTaches(Panneau):
             "(« demain », « vendredi », « 25/12 »), les mots « urgent » ou « important », "
             "et les durées (« 30 min », « 1h »). Puis je trie tout pour toi.")).pack(anchor="w", pady=(2, 8))
 
-        self.saisie = tk.Text(c, height=5, font=("Segoe UI", 10), wrap="word", relief="solid",
-                              bd=1, highlightthickness=0, padx=6, pady=4)
+        self.saisie = tk.Text(c, height=5, font=("Segoe UI", 10), wrap="word", relief="flat",
+                              bd=0, highlightthickness=1, padx=6, pady=4)
         self.saisie.pack(fill="x")
         self.saisie.bind("<Control-Return>", lambda e: (self.ajouter(), "break")[1])
         rangee, _ = boutons(c, ("Ajouter et organiser  (Ctrl+Entrée)", self.ajouter, "Accent.TButton"))
@@ -400,9 +442,9 @@ class FenetreTaches(Panneau):
                                       ("pourquoi", "Pourquoi", 200, True)]:
             a.heading(col, text=titre, anchor="w")
             a.column(col, width=int(larg * U), stretch=ext, anchor="center" if col == "ok" else "w")
-        a.tag_configure("section", background="#D6EBF8", foreground="#1F4F8A",
+        a.tag_configure("section", background=ABYSSE, foreground=LUMIERE,
                         font=("Segoe UI Semibold", 10))
-        a.tag_configure("fait", foreground="#9AA8B5")
+        a.tag_configure("fait", foreground="#5A7A93")
         defil = ttk.Scrollbar(cadre_liste, orient="vertical", command=a.yview)
         a.configure(yscrollcommand=defil.set)
         a.pack(side="left", fill="both", expand=True)
@@ -531,8 +573,9 @@ class Badge:
         self.win = tk.Toplevel(root)
         self.win.overrideredirect(True)
         self.win.attributes("-topmost", True)
-        self.label = tk.Label(self.win, bg=MARINE, fg="white", font=("Segoe UI Semibold", 9),
-                              padx=int(7 * U), pady=int(2 * U))
+        self.label = tk.Label(self.win, bg="#0E2A44", fg=LUMIERE, font=("Segoe UI Semibold", 9),
+                              padx=int(8 * U), pady=int(3 * U), highlightthickness=max(1, round(U)),
+                              highlightbackground=LUMIERE, highlightcolor=LUMIERE)
         self.label.pack()
         self.texte = None
         self.pos = None
@@ -773,8 +816,8 @@ class FenetreNote(Panneau):
         self.notes = notes
         c = self.cadre
         ttk.Label(c, text="Note rapide", style="Titre.TLabel").pack(anchor="w")
-        self.zone = tk.Text(c, height=6, font=("Segoe UI", 10), wrap="word", relief="solid",
-                            bd=1, highlightthickness=0, padx=6, pady=4)
+        self.zone = tk.Text(c, height=6, font=("Segoe UI", 10), wrap="word", relief="flat",
+                            bd=0, highlightthickness=1, padx=6, pady=4)
         self.zone.pack(fill="both", expand=True, pady=(8, 8))
         self.zone.focus_set()
         self.zone.bind("<Control-Return>", lambda e: (self.enregistrer(), "break")[1])
