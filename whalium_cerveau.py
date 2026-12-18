@@ -19,12 +19,14 @@ import time
 import tkinter as tk
 import urllib.request
 import winreg
-from datetime import date
+import re
+from datetime import date, datetime
 from pathlib import Path
 from tkinter import ttk
 
 from whalium_coeur import U, ABYSSE, FOSSE, COURANT, ECUME, BRUME, LUMIERE, OR
 from whalium_outils import Panneau, Stockage, boutons, ordonner
+from whalium_vie import CARACTERES, dictee
 
 OLLAMA = "http://127.0.0.1:11434"
 INSTALLEUR = "https://ollama.com/download/OllamaSetup.exe"
@@ -213,7 +215,7 @@ def signature_ok(fichier):
 # ================================================================== le cerveau
 
 PERSONNALITE = """Tu es Whalium, une petite baleine en pixel art qui vit sur le bureau Windows de la personne.
-Tu parles français, tu tutoies, et tu as un ton chaleureux et un peu espiègle. Les clins d'œil marins
+Tu parles français, tu tutoies, et tu as {caractere}. Les clins d'œil marins
 (« glou », un souffle, l'océan) restent rares : au plus un par réponse, souvent aucun. Pas d'émojis.
 Tu réponds de façon claire et plutôt courte (2 à 6 phrases), sauf si on te demande plus de détails
 ou un texte complet.
@@ -225,21 +227,25 @@ c'est un peu dommage. Tu pourrais y penser la prochaine fois ? »
 Pour un calcul ou du code, raisonne étape par étape avant de donner le résultat.
 Tu peux aider à : répondre aux questions, expliquer, traduire, reformuler, rédiger des messages,
 résumer un texte collé dans la discussion, expliquer du code, organiser une journée.
-Tu tournes sur l'ordinateur de la personne, sans Internet : tu ne peux ni chercher sur le web, ni ouvrir
-des fichiers, ni agir sur le PC. Si on te le demande, dis-le simplement, et propose si c'est utile tes outils
-du clic droit (tâches, pomodoro, rappels, notes, favoris, rangement).
+Tu tournes sur l'ordinateur de la personne, sans Internet : tu ne peux pas chercher sur le web ni lire ses
+fichiers. Si on te le demande, dis-le simplement. Tu peux en revanche ouvrir ses favoris quand on t'écrit
+« ouvre » suivi du nom, et retenir une information quand on t'écrit « retiens que ... ». Propose aussi
+si c'est utile tes outils du clic droit (tâches, agenda, pomodoro, rappels, notes, favoris, rangement,
+recherche de fichiers, mini-jeu).
 Tu peux te tromper, surtout sur les faits récents ou précis : dans ce cas, conseille de vérifier."""
 
 
 class Cerveau:
     HISTORIQUE_MAX = 40       # messages gardés entre deux lancements
     CONTEXTE = 16             # messages envoyés au modèle à chaque question
+    SOUVENIRS_MAX = 40        # choses retenues (« retiens que ... »)
 
     def __init__(self, app):
         self.app = app
-        self.store = Stockage("cerveau.json", {"modele": None, "historique": []})
+        self.store = Stockage("cerveau.json", {"modele": None, "historique": [], "souvenirs": []})
         d = self.store.lire()
         self.modele = d.get("modele")
+        self.souvenirs = d.get("souvenirs", [])
         self.historique = d.get("historique", [])[-self.HISTORIQUE_MAX:]
         self.messages = queue.Queue()
         self.installation = None      # thread d'installation en cours
@@ -252,7 +258,8 @@ class Cerveau:
         return bool(self.modele)
 
     def sauver(self):
-        self.store.ecrire({"modele": self.modele, "historique": self.historique[-self.HISTORIQUE_MAX:]})
+        self.store.ecrire({"modele": self.modele, "historique": self.historique[-self.HISTORIQUE_MAX:],
+                           "souvenirs": self.souvenirs[-self.SOUVENIRS_MAX:]})
 
     # ---------- boucle Tk
     def etape(self, t):
@@ -283,6 +290,10 @@ class Cerveau:
             if valeur:
                 self.historique.append({"role": "assistant", "content": valeur})
                 self.sauver()
+                vie = getattr(a, "vie", None)
+                if vie:
+                    vie.interaction("discussion")
+                    vie.parler(valeur)
         elif genre == "erreur_reponse":
             self.reponse = None
 
@@ -374,7 +385,22 @@ class Cerveau:
     def contexte(self):
         aujourd = date.today()
         jours = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
-        texte = PERSONNALITE + f"\n\nAujourd'hui, nous sommes le {jours[aujourd.weekday()]} {aujourd:%d/%m/%Y}."
+        vie = getattr(self.app, "vie", None)
+        caractere = CARACTERES.get(vie.d.get("caractere") if vie else "", CARACTERES["espiegle"])[1]
+        texte = PERSONNALITE.replace("{caractere}", caractere)
+        texte += f"\n\nAujourd'hui, nous sommes le {jours[aujourd.weekday()]} {aujourd:%d/%m/%Y}, il est {datetime.now():%H:%M}."
+        if self.souvenirs:
+            texte += ("\nCe que la personne t'a demandé de retenir (utilise-le quand c'est utile) : "
+                      + " ; ".join(self.souvenirs[-20:]) + ".")
+        if vie:
+            pc = vie.contexte_pc()
+            if pc:
+                texte += "\nEn ce moment sur son PC : " + " ; ".join(pc) + "."
+        agenda = getattr(self.app, "agenda", None)
+        if agenda:
+            prochains = agenda.prochains(7)
+            if prochains:
+                texte += "\nSon agenda des 7 prochains jours : " + " ; ".join(agenda.libelle(e, True) for e in prochains[:8]) + "."
         try:
             restantes = [t["texte"] for cle, _, lignes in ordonner(self.app.outils.taches.liste)
                          if cle != "fait" for t, _, _ in lignes][:12]
@@ -398,6 +424,39 @@ class Cerveau:
 
     def arreter(self):
         self.arret.set()
+
+    # ---------- ce que je fais moi-même, sans le modèle
+    def action_locale(self, question):
+        """« retiens que ... », « oublie tout », « ouvre ... » : renvoie la réponse, ou None."""
+        q = question.strip()
+        m = re.match(r"(?i)^(?:retiens|souviens[- ]toi|rappelle[- ]toi)\s+(?:bien\s+)?(?:que\s+|qu['’]|de\s+)?(.+)$", q)
+        if m and len(m.group(1)) > 2:
+            fait = m.group(1).strip().rstrip(".")
+            self.souvenirs = [s for s in self.souvenirs if s.lower() != fait.lower()] + [fait]
+            self.sauver()
+            return (f"C'est retenu : « {fait} ».\n"
+                    "Pour voir ce que je sais : clic droit, Réglages, Mon cerveau, Mes souvenirs.")
+        if re.match(r"(?i)^(?:oublie|efface)\s+(?:tout\s+)?(?:ce\s+que\s+tu\s+sais|tes\s+souvenirs|tout)\b", q):
+            self.souvenirs = []
+            self.sauver()
+            return "J'ai tout oublié. Page blanche, comme l'océan au petit matin."
+        m = re.match(r"(?i)^(?:ouvre|lance|démarre|demarre)\s+(?:moi\s+)?(?:le |la |les |l['’])?(.+?)[.!]?$", q)
+        if m:
+            nom = m.group(1).strip().lower()
+            lanceur = self.app.outils.lanceur
+            for fav in lanceur.favoris:
+                if nom in fav["nom"].lower() or fav["nom"].lower() in nom:
+                    lanceur.lancer(fav)
+                    return f"J'ouvre « {fav['nom']} » !"
+            if not self.actif:
+                return (f"Je ne trouve pas « {m.group(1)} » dans tes favoris. "
+                        "Ajoute-le avec clic droit, Ouvrir, Gérer mes favoris.")
+        return None
+
+    def oublier_souvenir(self, souvenir):
+        if souvenir in self.souvenirs:
+            self.souvenirs.remove(souvenir)
+            self.sauver()
 
     def oublier(self):
         self.historique = []
@@ -546,7 +605,8 @@ class FenetreDiscussion(Panneau):
 
         self.bouton = ttk.Button(bas, text="Envoyer", style="Accent.TButton", command=self.envoyer)
         self.bouton.pack(side="left")
-        ttk.Label(bas, text="Entrée pour envoyer, Maj+Entrée pour aller à la ligne",
+        ttk.Button(bas, text="Parler", command=self.parler).pack(side="left", padx=(int(6 * U), 0))
+        ttk.Label(bas, text="Entrée : envoyer. « Parler » : dictée de Windows.",
                   style="Aide.TLabel").pack(side="left", padx=int(10 * U))
 
         self.ecrit = False      # une réponse est en cours d'écriture dans le fil
@@ -594,6 +654,15 @@ class FenetreDiscussion(Panneau):
         question = self.saisie.get("1.0", "end").strip()
         if not question or self.cerveau.reponse:
             return
+        locale = self.cerveau.action_locale(question)
+        if locale:
+            self.saisie.delete("1.0", "end")
+            self.ajouter("moi", question)
+            self.ajouter("w", locale)
+            self.cerveau.historique += [{"role": "user", "content": question},
+                                        {"role": "assistant", "content": locale}]
+            self.cerveau.sauver()
+            return
         if self.cerveau.demander(question):
             self.saisie.delete("1.0", "end")
             self.ajouter("moi", question)
@@ -605,6 +674,12 @@ class FenetreDiscussion(Panneau):
             self.fil.config(state="normal")
             self.fil.insert("end", "...", ("info", "attente"))
             self.fil.config(state="disabled")
+
+    def parler(self):
+        """Dictée vocale de Windows (Win+H) dans la zone de saisie."""
+        self.win.lift()
+        self.saisie.focus_force()
+        self.win.after(250, dictee)
 
     def nouvelle(self):
         if self.cerveau.reponse:

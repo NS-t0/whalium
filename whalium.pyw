@@ -24,6 +24,10 @@ from whalium_coeur import (BAVARDAGES, BRAVOS, CARESSES, CLE, COULEURS, H, IMAGE
                            RAPPELS_PAUSE, U, VITESSE, W, Bulle, Fissures, Inondation, construire,
                            zone_de_travail)
 from whalium_outils import Badge, Outils, Panneau, Stockage, appliquer_style, dossier_donnees
+import whalium_vie as vie_pc
+from whalium_vie import Vie
+from whalium_extras import (Agenda, FenetreGardeRobe, FenetrePersonnalite, FenetreRecherche,
+                            FenetreSouvenirs, Jeu)
 
 REGLAGES_DEFAUT = {
     "suivre_souris": True,
@@ -91,7 +95,20 @@ class Whalium:
         self.maj = maj.MiseAJour(self)
 
         self.outils = Outils(self)
+        self.agenda = Agenda(self)
+        self.vie = Vie(self)
         self.cerveau = Cerveau(self)
+        self.cache_pc = False           # caché pendant un jeu ou une vidéo en plein écran
+        self.frottements = 0            # caresses à la souris, sans cliquer
+        self.fin_frottement = 0.0
+        self.prochaine_danse = 0.0
+        dire = self.bulle.dire
+
+        def dire_et_parler(texte, *args, **kwargs):
+            dire(texte, *args, **kwargs)
+            if not texte.startswith("Zzz"):
+                self.vie.parler(texte)
+        self.bulle.dire = dire_et_parler
         self.demarrage_windows = tk.BooleanVar(value=systeme.demarrage_actif())
         self.construire_menu()
         root.iconphoto(True, self.image(("base", False, 0, 0, 1, self.couleur.get(), 0)))
@@ -112,6 +129,8 @@ class Whalium:
         self.label.bind("<B1-Motion>", self.sur_mouvement)
         self.label.bind("<ButtonRelease-1>", self.sur_relache)
         self.label.bind("<Button-3>", lambda e: self.menu.tk_popup(e.x_root, e.y_root))
+        self.label.bind("<Motion>", self.sur_survol)
+        self.label.bind("<Double-Button-1>", lambda e: self.chatouille())
 
         self.dessiner(maintenant)
         self.placer()
@@ -126,6 +145,8 @@ class Whalium:
         m.add_command(label="Discuter avec moi…", command=self.cerveau.ouvrir)
         m.add_separator()
         m.add_command(label="Mes tâches…", command=o.taches.ouvrir)
+        m.add_command(label="Mon agenda…", command=self.agenda.ouvrir)
+        m.add_command(label="Ma journée", command=lambda: self.annoncer(self.vie.bonjour(), 14, sauter=False))
 
         pomo = tk.Menu(m, tearoff=0, postcommand=lambda: self.remplir_pomodoro(pomo))
         m.add_cascade(label="Pomodoro", menu=pomo)
@@ -138,11 +159,30 @@ class Whalium:
 
         favoris = tk.Menu(m, tearoff=0, postcommand=lambda: o.lanceur.remplir_menu(favoris))
         m.add_cascade(label="Ouvrir", menu=favoris)
+        m.add_command(label="Chercher un fichier…",
+                      command=lambda: Panneau.ramener("recherche") or FenetreRecherche(self))
         m.add_command(label="Ranger un dossier…", command=o.rangement.ouvrir)
-        m.add_command(label="Infos du PC", command=lambda: self.annoncer(o.infos.resume(), 8, sauter=False))
+
+        pc = tk.Menu(m, tearoff=0)
+        pc.add_command(label="Infos du PC", command=lambda: self.annoncer(o.infos.resume(), 8, sauter=False))
+        pc.add_command(label="Monter le son", command=vie_pc.volume_plus)
+        pc.add_command(label="Baisser le son", command=vie_pc.volume_moins)
+        pc.add_command(label="Couper / remettre le son", command=vie_pc.couper_son)
+        pc.add_separator()
+        pc.add_command(label="Capture d'écran", command=lambda: os.startfile("ms-screenclip:"))
+        pc.add_command(label="Réglages Wi-Fi", command=lambda: os.startfile("ms-settings:network-wifi"))
+        pc.add_command(label="Réglages Bluetooth", command=lambda: os.startfile("ms-settings:bluetooth"))
+        pc.add_command(label="Vider la corbeille…", command=self.vider_corbeille)
+        pc.add_separator()
+        pc.add_command(label="Éteindre l'écran", command=lambda: self.root.after(500, vie_pc.ecran_veille))
+        pc.add_command(label="Verrouiller le PC", command=vie_pc.verrouiller)
+        m.add_cascade(label="Mon PC", menu=pc)
         m.add_separator()
 
         jeux = tk.Menu(m, tearoff=0)
+        jeux.add_command(label="La pêche au krill (mini-jeu)…",
+                         command=lambda: Panneau.ramener("jeu") or Jeu(self))
+        jeux.add_separator()
         jeux.add_command(label="Souffle !", command=self.caresser)
         jeux.add_command(label="Inonde l'écran !", command=self.inonder)
         jeux.add_command(label="Coup de queue ! (fissures)", command=self.coup_de_queue)
@@ -155,6 +195,9 @@ class Whalium:
             couleurs.add_radiobutton(label=nom, value=cle, variable=self.couleur,
                                      command=self.changer_couleur)
         m.add_cascade(label="Couleur", menu=couleurs)
+        m.add_command(label="Ma garde-robe…", command=lambda: Panneau.ramener("garderobe") or FenetreGardeRobe(self))
+        m.add_command(label="Ma personnalité…",
+                      command=lambda: Panneau.ramener("personnalite") or FenetrePersonnalite(self))
 
         reg = tk.Menu(m, tearoff=0, postcommand=lambda: self.demarrage_windows.set(systeme.demarrage_actif()))
         reg.add_checkbutton(label="Lancer au démarrage de Windows", variable=self.demarrage_windows,
@@ -196,6 +239,9 @@ class Whalium:
                              "Supprimer mon cerveau", command=lambda: c.desactiver(supprimer=True))
         else:
             menu.add_command(label="Activer mon cerveau…", command=c.ouvrir)
+        menu.add_separator()
+        menu.add_command(label=f"Mes souvenirs ({len(c.souvenirs)})…",
+                         command=lambda: Panneau.ramener("souvenirs") or FenetreSouvenirs(self))
 
     def remplir_pomodoro(self, menu):
         p = self.outils.pomodoro
@@ -321,6 +367,7 @@ class Whalium:
             self.outils.pomodoro.demarrer()
             return
         self.caresses += 1
+        self.vie.interaction("caresse", 3)
         if self.etat == "dodo":
             self.bulle.dire("Hein ? Je dormais pas, j'écoutais les vagues !", 3)
         elif self.caresses % 10 == 0:
@@ -329,6 +376,53 @@ class Whalium:
             self.bulle.dire(random.choice(CARESSES), 3)
         self.souffler()
         self.sauter()
+
+    def chatouille(self):
+        self.vie.interaction("caresse", 4)
+        self.bulle.dire(random.choice(["Hihihi ! Arrête, ça chatouille !", "Pas les nageoires, pas les nageoires !",
+                                       "Glouhahaha !"]), 3)
+        self.souffler()
+        self.sauter(force=14)
+
+    def sur_survol(self, e):
+        """Passer la souris sur elle sans cliquer, plusieurs fois : une caresse douce."""
+        t = time.monotonic()
+        if self.appui or self.etat in ("saut", "chute", "glisse") or t < self.fin_frottement:
+            return
+        self.frottements += 1
+        if self.frottements >= 60:
+            self.frottements = 0
+            self.fin_frottement = t + 20
+            self.vie.interaction("caresse", 5)
+            self.bulle.dire(random.choice(["Mmmh... des caresses. Je ronronne en ultrasons.",
+                                           "Oh oui, juste là, derrière l'évent.", "Glou... trop bien."]), 3)
+            self.changer("content", 2)
+
+    def evenement(self, raison):
+        """Appelé par les outils : tâche terminée, pomodoro fini..."""
+        self.vie.interaction(raison, 6)
+
+    def plein_ecran(self, plein):
+        """Un jeu ou une vidéo en plein écran : je me cache, puis je reviens."""
+        if plein == self.cache_pc:
+            return
+        self.cache_pc = plein
+        if plein:
+            self.bulle.cacher()
+            self.bulle.visible = False
+            for w in (self.root, self.bulle.win, self.badge.win):
+                w.withdraw()
+        else:
+            self.root.deiconify()
+            self.root.attributes("-topmost", True)
+            if self.badge.texte is not None:
+                self.badge.win.deiconify()
+            self.root.after(800, lambda: self.bulle.dire(random.choice(
+                ["Je reviens ! C'était bien ?", "Coucou, de retour dans ma flaque.", "Fini, l'écran géant ?"]), 3))
+
+    def vider_corbeille(self):
+        if vie_pc.vider_corbeille():
+            self.annoncer("Corbeille vidée ! Plus léger qu'une plume de mouette.", 4, sauter=False)
 
     def inonde(self):
         return self.inondation is not None and not self.inondation.fini
@@ -376,8 +470,11 @@ class Whalium:
             self.badge.win.lift()
 
     def decider(self):
-        choix = ["marche"] * 8 + ["repos"] * 6 + ["dodo"] + ["bavarde"]
-        if self.reglage("suivre_souris"):
+        mode = self.vie.mode
+        choix = ["marche"] * 8 + ["repos"] * 6 + ["dodo"] + ["bavarde"] * (3 if mode == "bavard" else 1)
+        if mode in ("discret", "concentre"):
+            choix = ["marche"] * 3 + ["repos"] * 10 + ["dodo"] * 2
+        if self.reglage("suivre_souris") and mode != "concentre":
             choix += ["suit"] * 3
         c = random.choice(choix)
         if c == "marche":
@@ -390,12 +487,14 @@ class Whalium:
         elif c == "dodo" and not self.inonde() and self.outils.pomodoro.etat != "focus":
             self.dormir()
         else:
-            if c == "bavarde" and random.random() < 0.5 and self.outils.pomodoro.etat != "focus":
+            if (c == "bavarde" and self.vie.bavardage_permis() and random.random() < self.vie.proba_bavardage()
+                    and self.outils.pomodoro.etat != "focus"):
                 self.bavarder()
             self.changer("repos", random.uniform(2, 5))
 
     def quitter(self):
         self.bulle.dire("Je retourne à l'océan. À plus !", 2)
+        self.root.after(1100, self.vie.ecoute.fermer)
         self.root.after(1200, self.root.destroy)
 
     # ---------- souris
@@ -458,6 +557,8 @@ class Whalium:
         self.outils.etape(t)
         self.maj.etape(t)
         self.cerveau.etape(t)
+        self.agenda.etape(t)
+        self.vie.etape(t)
         if systeme.signal_recu():
             self.annoncer("Je suis là ! Une seule baleine suffit, non ?", 4)
 
@@ -503,6 +604,14 @@ class Whalium:
                     self.changer("repos", 2)
         elif e in ("repos", "content", "dodo"):
             self.y = sol
+            # de la musique : petits sauts en rythme
+            if (e == "repos" and self.vie.musique and self.vie.mode != "concentre"
+                    and t > self.prochaine_danse and not self.inonde()):
+                self.prochaine_danse = t + random.uniform(0.6, 1.1)
+                if random.random() < 0.5:
+                    self.sens = -self.sens
+                self.sauter(force=5)
+                self.arrivee = True
             if e == "dodo" and t > self.prochain_zzz:
                 self.bulle.dire("Zzz... bloup...", 2.5)
                 self.prochain_zzz = t + 3
@@ -541,13 +650,18 @@ class Whalium:
                 self.fin_clignement = t + 0.15
                 self.prochain_clignement = t + random.uniform(2, 6)
             expr = "cligne" if t < self.fin_clignement else "base"
+            if self.cerveau.reponse:
+                expr = "pense"
+            elif expr == "base":
+                expr = self.vie.expression_repos() or ("content" if self.vie.musique else "base")
             if t > self.prochain_souffle:
                 self.souffler()
         s = t - self.debut_souffle
         souffle = 1 if s < 0.12 else 2 if s < 0.9 else 1 if s < 1.1 else 0
         couleur = self.couleur.get()
         etincelle = int(t * 3) % 4 if couleur == "dore" else 0
-        cle = (expr, queue, souffle, int(t * 4) % 4, self.sens, couleur, etincelle)
+        cle = (expr, queue, souffle, int(t * 4) % 4, self.sens, couleur, etincelle,
+               self.vie.tenue(), self.vie.decor())
         if cle != self.image_actuelle:
             self.label.config(image=self.image(cle))
             self.image_actuelle = cle

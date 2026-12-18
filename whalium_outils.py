@@ -528,6 +528,8 @@ class FenetreTaches(Panneau):
             self.arbre.selection_set(t["id"])
         if t["fait"]:
             self.app.feliciter()
+            if hasattr(self.app, "evenement"):
+                self.app.evenement("tache")
 
     def focus(self):
         t = self.selection()
@@ -642,6 +644,8 @@ class Pomodoro:
                               "lève-toi, bouge, bois un peu d'eau.", 10)
             if self.app.reglage("inonder_pomodoro"):
                 self.app.inonder(silencieux=True)
+            if hasattr(self.app, "evenement"):
+                self.app.evenement("pomodoro")
         else:
             self.etat = "attente"
             self.app.annoncer("Fin de la pause ! Clique-moi pour relancer un focus.", 15)

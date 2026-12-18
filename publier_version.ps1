@@ -32,6 +32,7 @@ if (-not (Test-Path .venv-build\Scripts\python.exe)) {
 $racine = $PSScriptRoot
 .\.venv-build\Scripts\python.exe -m PyInstaller --noconfirm --clean --onefile --windowed `
     --name Whalium --icon "$racine\whalium.ico" --paths $racine `
+    --add-data "$racine\whalium_ecoute.ps1;." `
     --distpath "$racine\dist" --workpath "$racine\build" --specpath "$racine\build" "$racine\whalium.pyw"
 if (-not (Test-Path dist\Whalium.exe)) { throw "La fabrication de Whalium.exe a échoué." }
 $sha = (Get-FileHash dist\Whalium.exe -Algorithm SHA256).Hash.ToLower()

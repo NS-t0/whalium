@@ -91,6 +91,14 @@ PALETTE = {
     "S": "#9AD9F8",  # jet d'eau
     "Y": "#FFFFFF",  # cœur d'une étincelle
     "G": "#FFE680",  # branches d'une étincelle
+    # accessoires et décor
+    "N": "#1B1B24",  # noir
+    "R": "#D23B3B",  # rouge
+    "O": "#F39C34",  # orange
+    "V": "#3BAA5C",  # vert algue
+    "T": "#F7EDD5",  # crème
+    "M": "#7A4A22",  # bois
+    "U": "#F2C230",  # or
 }
 
 # Couleurs de la baleine : (nom affiché, remplacements dans la palette).
@@ -151,7 +159,50 @@ POSES = {
     "content": {(10, 19): "B", (10, 20): "B", (11, 20): "K", (11, 21): "K"},
     "surpris": {(8, 19): "W", (8, 20): "K", (9, 19): "K", (9, 20): "K",
                 (11, 21): "K", (12, 21): "K"},
+    # œil tombant, bouche en coin et petite larme
+    "triste": {(9, 19): "B", (9, 20): "B", (11, 21): "B", (11, 20): "K", (12, 19): "S"},
+    # regarde en l'air, bouche de côté
+    "pense": {(8, 19): "K", (8, 20): "W", (9, 20): "K", (10, 19): "B", (10, 20): "B",
+              (11, 21): "B", (11, 20): "K"},
 }
+
+# Accessoires (débloqués avec les niveaux). « place » : un seul accessoire par place.
+ACCESSOIRES = {
+    "bonnet": {"nom": "Bonnet rouge", "niveau": 2, "place": "tete", "pixels": {
+        **{(5, c): "T" for c in range(15, 21)}, **{(4, c): "R" for c in range(15, 21)},
+        **{(3, c): "R" for c in range(16, 20)}, (2, 17): "T", (2, 18): "T"}},
+    "lunettes": {"nom": "Lunettes de soleil", "niveau": 3, "place": "visage", "pixels": {
+        **{(8, c): "N" for c in range(18, 22)}, **{(9, c): "N" for c in range(18, 22)},
+        (8, 19): "W", (8, 17): "N"}},
+    "noeud": {"nom": "Nœud papillon", "niveau": 4, "place": "cou", "pixels": {
+        (11, 14): "R", (12, 14): "R", (13, 14): "R", (12, 15): "R", (12, 16): "M",
+        (12, 17): "R", (11, 18): "R", (12, 18): "R", (13, 18): "R"}},
+    "pirate": {"nom": "Chapeau de pirate", "niveau": 5, "place": "tete", "pixels": {
+        **{(5, c): "N" for c in range(14, 22)}, **{(4, c): "N" for c in range(15, 21)},
+        **{(3, c): "N" for c in range(16, 20)}, (4, 17): "W", (4, 18): "W"}},
+    "couronne": {"nom": "Couronne", "niveau": 7, "place": "tete", "pixels": {
+        **{(5, c): "U" for c in range(15, 21)}, (4, 15): "U", (4, 17): "R", (4, 18): "U", (4, 20): "U",
+        (3, 15): "U", (3, 18): "U", (3, 20): "U", (4, 16): "U", (4, 19): "U"}},
+}
+
+# Décor de la flaque (débloqué aussi avec les niveaux). Les lignes 15 à 19 sont l'eau.
+DECORS = {
+    "algue": {"nom": "Algues", "niveau": 2, "pixels": {
+        (17, 2): "V", (16, 2): "V", (15, 1): "V", (14, 2): "V", (13, 1): "V", (12, 1): "V",
+        (16, 3): "V", (15, 3): "V"}},
+    "etoile": {"nom": "Étoile de mer", "niveau": 4, "pixels": {
+        (18, 19): "O", (18, 18): "O", (18, 20): "O", (17, 19): "O", (19, 19): "O"}},
+    "poisson": {"nom": "Un poisson ami", "niveau": 6, "pixels": None},     # il nage (voir construire)
+    "coffre": {"nom": "Coffre au trésor", "niveau": 8, "pixels": {
+        **{(17, c): "M" for c in range(14, 18)}, **{(18, c): "M" for c in range(14, 18)},
+        **{(16, c): "U" for c in range(14, 18)}, (17, 16): "U"}},
+}
+
+
+def poisson(phase):
+    """Le petit poisson ami fait des allers-retours dans la flaque."""
+    c = [6, 9, 12, 9][phase]
+    return {(17, c): "O", (17, c + 1): "O", (17, c + 2): "K", (16, c): "O", (18, c): "O"}
 QUEUE_BASSE = {(5, 1): ".", (5, 2): ".", (6, 0): ".", (6, 1): "D", (6, 2): "D"}
 SOUFFLES = [
     {},
@@ -193,13 +244,24 @@ def modif(lignes, changements):
     return ["".join(l) for l in g]
 
 
-def construire(expr, queue, souffle, phase, sens, couleur="bleu", etincelle=0):
+def construire(expr, queue, souffle, phase, sens, couleur="bleu", etincelle=0, tenue=(), decor=()):
     palette = {**PALETTE, **COULEURS.get(couleur, COULEURS["bleu"])[1]}
     ch = dict(POSES[expr])
     if queue:
         ch.update(QUEUE_BASSE)
     ch.update(SOUFFLES[souffle])
+    for nom in tenue:
+        if nom in ACCESSOIRES:
+            ch.update(ACCESSOIRES[nom]["pixels"])
     lignes = modif(BALEINE, ch) + EAUX[phase]
+    deco = {}
+    for nom in decor:
+        if nom == "poisson":
+            deco.update(poisson(phase))
+        elif nom in DECORS:
+            deco.update(DECORS[nom]["pixels"])
+    if deco:
+        lignes = modif(lignes, deco)
     if couleur == "dore":
         lignes = modif(lignes, {p: "H" for p in REFLET_DORE if lignes[p[0]][p[1]] == "B"})
         lignes = ajouter_etincelles(lignes, etincelle)
