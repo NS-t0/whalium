@@ -26,6 +26,7 @@ from whalium_coeur import (BAVARDAGES, BRAVOS, CARESSES, CLE, COULEURS, H, IMAGE
 from whalium_outils import Badge, Outils, Panneau, Stockage, appliquer_style, dossier_donnees
 import whalium_vie as vie_pc
 from whalium_vie import Vie
+from whalium_dialogues import FenetreDialogues, phrase, phrases
 from whalium_extras import (Agenda, FenetreGardeRobe, FenetrePersonnalite, FenetreRecherche,
                             FenetreSouvenirs, Jeu)
 
@@ -106,7 +107,7 @@ class Whalium:
 
         def dire_et_parler(texte, *args, **kwargs):
             dire(texte, *args, **kwargs)
-            if not texte.startswith("Zzz"):
+            if texte not in phrase.__globals__["phrases"]("dodo"):
                 self.vie.parler(texte)
         self.bulle.dire = dire_et_parler
         self.demarrage_windows = tk.BooleanVar(value=systeme.demarrage_actif())
@@ -135,7 +136,7 @@ class Whalium:
         self.dessiner(maintenant)
         self.placer()
         root.after(500, lambda: self.bulle.dire(
-            "Salut, moi c'est Whalium !\nClique-moi, ou clic droit pour le menu.", 6))
+            phrase("accueil"), 6))
         root.after(0, self.boucle)
 
     # ---------- menu et réglages
@@ -196,6 +197,7 @@ class Whalium:
                                      command=self.changer_couleur)
         m.add_cascade(label="Couleur", menu=couleurs)
         m.add_command(label="Ma garde-robe…", command=lambda: Panneau.ramener("garderobe") or FenetreGardeRobe(self))
+        m.add_command(label="Ses dialogues…", command=lambda: Panneau.ramener("dialogues") or FenetreDialogues(self))
         m.add_command(label="Ma personnalité…",
                       command=lambda: Panneau.ramener("personnalite") or FenetrePersonnalite(self))
 
@@ -337,7 +339,7 @@ class Whalium:
             self.sauter()
 
     def feliciter(self):
-        self.annoncer(random.choice(BRAVOS), 3)
+        self.annoncer(phrase("bravo"), 3)
 
     # ---------- états
     def changer(self, etat, duree):
@@ -360,7 +362,7 @@ class Whalium:
         self.prochain_zzz = 0.0
 
     def bavarder(self):
-        self.bulle.dire(random.choice(BAVARDAGES), 5)
+        self.bulle.dire(phrase("bavardage"), 5)
 
     def caresser(self):
         if self.outils.pomodoro.etat == "attente":
@@ -369,18 +371,17 @@ class Whalium:
         self.caresses += 1
         self.vie.interaction("caresse", 3)
         if self.etat == "dodo":
-            self.bulle.dire("Hein ? Je dormais pas, j'écoutais les vagues !", 3)
+            self.bulle.dire(phrase("reveil"), 3)
         elif self.caresses % 10 == 0:
-            self.bulle.dire(f"{self.caresses} caresses ! Je suis la baleine la plus gâtée de l'océan.", 3)
+            self.bulle.dire(phrase("caresses_compte", n=self.caresses), 3)
         else:
-            self.bulle.dire(random.choice(CARESSES), 3)
+            self.bulle.dire(phrase("caresse"), 3)
         self.souffler()
         self.sauter()
 
     def chatouille(self):
         self.vie.interaction("caresse", 4)
-        self.bulle.dire(random.choice(["Hihihi ! Arrête, ça chatouille !", "Pas les nageoires, pas les nageoires !",
-                                       "Glouhahaha !"]), 3)
+        self.bulle.dire(phrase("chatouille"), 3)
         self.souffler()
         self.sauter(force=14)
 
@@ -394,8 +395,7 @@ class Whalium:
             self.frottements = 0
             self.fin_frottement = t + 20
             self.vie.interaction("caresse", 5)
-            self.bulle.dire(random.choice(["Mmmh... des caresses. Je ronronne en ultrasons.",
-                                           "Oh oui, juste là, derrière l'évent.", "Glou... trop bien."]), 3)
+            self.bulle.dire(phrase("caresse_douce"), 3)
             self.changer("content", 2)
 
     def evenement(self, raison):
@@ -417,8 +417,7 @@ class Whalium:
             self.root.attributes("-topmost", True)
             if self.badge.texte is not None:
                 self.badge.win.deiconify()
-            self.root.after(800, lambda: self.bulle.dire(random.choice(
-                ["Je reviens ! C'était bien ?", "Coucou, de retour dans ma flaque.", "Fini, l'écran géant ?"]), 3))
+            self.root.after(800, lambda: self.bulle.dire(phrase("retour"), 3))
 
     def vider_corbeille(self):
         if vie_pc.vider_corbeille():
@@ -430,24 +429,24 @@ class Whalium:
     def inonder(self, silencieux=False):
         if self.inonde():
             if not silencieux:
-                self.bulle.dire("C'est déjà la mer, ici !", 2.5)
+                self.bulle.dire(phrase("inondation_deja"), 2.5)
             return
         self.inondation = Inondation(self.root)
         self.remonter()
         if self.etat == "dodo":
             self.changer("repos", 1)
         if not silencieux:
-            self.bulle.dire("Glou glou... Tout le monde à l'eau !", 4)
+            self.bulle.dire(phrase("inondation"), 4)
         self.souffler()
 
     def coup_de_queue(self):
         if self.inonde():
-            self.bulle.dire("Dans l'eau, ça fait juste des vagues !", 3)
+            self.bulle.dire(phrase("coup_dans_eau"), 3)
             self.sauter()
             return
         if self.etat in ("saut", "chute", "glisse"):
             return
-        self.bulle.dire("Attention... COUP DE QUEUE !", 2)
+        self.bulle.dire(phrase("coup_de_queue"), 2)
         self.fracasse = True
         self.sauter(force=17)
 
@@ -458,8 +457,7 @@ class Whalium:
         self.fissures.append(Fissures(self.root, self.x + W / 2, self.y + H * 0.78))
         self.nb_fissures += 1
         self.remonter()
-        self.bulle.dire(random.choice(["BOUM !", "Oups... j'ai cassé ton écran.",
-                                       "Une baleine, ça pèse lourd !"]), 3)
+        self.bulle.dire(phrase("fissure"), 3)
 
     def remonter(self):
         """Garde la baleine, sa bulle et son badge au-dessus des calques d'effets."""
@@ -493,7 +491,7 @@ class Whalium:
             self.changer("repos", random.uniform(2, 5))
 
     def quitter(self):
-        self.bulle.dire("Je retourne à l'océan. À plus !", 2)
+        self.bulle.dire(phrase("au_revoir"), 2)
         self.root.after(1100, self.vie.ecoute.fermer)
         self.root.after(1200, self.root.destroy)
 
@@ -511,7 +509,7 @@ class Whalium:
             self.vx = self.vy = 0.0
             self.changer("glisse", 1e9)
             if random.random() < 0.4:
-                self.bulle.dire("Hé ! Repose-moi dans l'eau !", 2)
+                self.bulle.dire(phrase("souleve"), 2)
         if self.glisse:
             self.x, self.y = e.x_root - ox, e.y_root - oy
             self.placer()
@@ -550,7 +548,7 @@ class Whalium:
             if self.inondation.fini:
                 self.inondation = None
                 if self.etat not in ("glisse", "saut", "chute") and self.outils.pomodoro.etat != "pause":
-                    self.bulle.dire("Bon... j'ai tout bu.", 3)
+                    self.bulle.dire(phrase("inondation_fin"), 3)
         for f in self.fissures:
             f.etape(t)
         self.fissures = [f for f in self.fissures if not f.fini]
@@ -560,7 +558,7 @@ class Whalium:
         self.agenda.etape(t)
         self.vie.etape(t)
         if systeme.signal_recu():
-            self.annoncer("Je suis là ! Une seule baleine suffit, non ?", 4)
+            self.annoncer(phrase("deja_la"), 4)
 
         gauche, _, droite, _ = self.zone
         sol = self.sol(t)
@@ -577,7 +575,7 @@ class Whalium:
                 dans_eau = self.inonde() and sol < self.zone[3] - H - 1
                 if dans_eau:
                     if vitesse > 8 * U:
-                        self.bulle.dire(random.choice(["Plouf !", "SPLASH !"]), 1.5)
+                        self.bulle.dire(phrase("plouf"), 1.5)
                 elif self.fracasse or (vitesse > 20 * U and not self.arrivee
                                        and t - self.dernier_bain > 3):
                     self.fissurer()
@@ -596,7 +594,7 @@ class Whalium:
             if abs(ecart) <= v * 2:
                 self.changer("content", 1.5)
                 if random.random() < 0.5:
-                    self.bulle.dire(random.choice(["Coucou !", "Te voilà !", "Bloup !"]), 2.5)
+                    self.bulle.dire(phrase("suit"), 2.5)
             else:
                 self.sens = 1 if ecart > 0 else -1
                 self.x += v * 1.6 * self.sens
@@ -613,11 +611,11 @@ class Whalium:
                 self.sauter(force=5)
                 self.arrivee = True
             if e == "dodo" and t > self.prochain_zzz:
-                self.bulle.dire("Zzz... bloup...", 2.5)
+                self.bulle.dire(phrase("dodo"), 2.5)
                 self.prochain_zzz = t + 3
             if t > self.fin_etat:
                 if e == "dodo":
-                    self.bulle.dire("*bâille*", 2)
+                    self.bulle.dire(phrase("baille"), 2)
                 self.decider()
 
         if self.etat != "glisse":
@@ -628,7 +626,7 @@ class Whalium:
             self.prochain_rappel = t + RAPPEL_MINUTES * 60
         elif t > self.prochain_rappel and self.etat != "glisse":
             self.prochain_rappel = t + RAPPEL_MINUTES * 60
-            self.annoncer(random.choice(RAPPELS_PAUSE), 10)
+            self.annoncer(phrase("pause"), 10)
 
         self.dessiner(t)
         self.placer()

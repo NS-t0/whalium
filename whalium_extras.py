@@ -20,7 +20,8 @@ from tkinter import messagebox, ttk
 from whalium_coeur import (ABYSSE, ACCESSOIRES, BRUME, COURANT, DECORS, ECUME, FOSSE, LUMIERE, OR, U,
                            construire)
 from whalium_outils import JOURS, Panneau, Stockage, bip, boutons, lire_echeance
-from whalium_vie import CARACTERES, MODES, seuil
+from whalium_dialogues import phrase
+from whalium_vie import CARACTERES, MODES
 
 # ================================================================== agenda
 
@@ -484,12 +485,10 @@ class Jeu(Panneau):
         record = self.score > meilleur
         if record:
             self.vie.d["meilleur_jeu"] = self.score
-        xp = min(30, self.score // 2)
-        self.vie.gagner("jeu", xp)
-        self.vie.interaction(humeur=8)
+        self.vie.sauver()
+        self.vie.interaction("jeu", humeur=8)
         self.can.itemconfigure(self.titre, text=f"{self.score} point{'s' if self.score > 1 else ''} !")
-        self.can.itemconfigure(self.sous, text=("Nouveau record ! " if record else f"Record : {meilleur}. ")
-                               + (f"+{xp} d'expérience." if xp else ""))
+        self.can.itemconfigure(self.sous, text="Nouveau record !" if record else f"Record : {meilleur}")
         self.maj_score(self.score)
         self.bouton.state(["!disabled"])
         self.bouton.config(text="Rejouer")
@@ -505,18 +504,12 @@ class Jeu(Panneau):
 
 class FenetreGardeRobe(Panneau):
     def __init__(self, app):
-        super().__init__(app, "garderobe", "Ma garde-robe", 560, 560)
+        super().__init__(app, "garderobe", "Ma garde-robe", 560, 470)
         self.vie = vie = app.vie
         c = self.cadre
-        n, xp, total = vie.progression()
         ttk.Label(c, text="Ma garde-robe", style="Titre.TLabel").pack(anchor="w")
-        ttk.Label(c, text=f"Niveau {n}  ·  {xp} / {total} points vers le niveau {n + 1}",
-                  style="Gras.TLabel").pack(anchor="w", pady=(4, 2))
-        barre = ttk.Progressbar(c, style="Cerveau.Horizontal.TProgressbar", maximum=total, value=xp)
-        barre.pack(fill="x", pady=(2, 4))
-        ttk.Label(c, text="Je gagne de l'expérience quand tu termines une tâche (+10) ou un pomodoro (+15), "
-                          "quand on joue ensemble, quand on discute et quand tu me caresses.",
-                  style="Aide.TLabel", wraplength=int(520 * U), justify="left").pack(anchor="w", pady=(0, 8))
+        ttk.Label(c, text="Habille-moi et décore ma flaque. Un seul chapeau à la fois !",
+                  style="Aide.TLabel", wraplength=int(520 * U), justify="left").pack(anchor="w", pady=(4, 10))
 
         self.apercu = tk.Label(c, bg=ABYSSE, bd=0)
         self.apercu.pack(pady=(0, 8))
@@ -528,20 +521,16 @@ class FenetreGardeRobe(Panneau):
         d.pack(side="left", fill="both", expand=True)
         ttk.Label(g, text="Accessoires", style="Gras.TLabel").pack(anchor="w")
         self.vars = {}
-        for cle, a in sorted(ACCESSOIRES.items(), key=lambda x: x[1]["niveau"]):
+        for cle, a in ACCESSOIRES.items():
             v = tk.BooleanVar(value=cle in vie.d["tenue"])
             self.vars[cle] = v
-            ok = n >= a["niveau"]
-            ttk.Checkbutton(g, text=a["nom"] if ok else f"{a['nom']} (niveau {a['niveau']})", variable=v,
-                            state="normal" if ok else "disabled",
+            ttk.Checkbutton(g, text=a["nom"], variable=v,
                             command=lambda k=cle: self.accessoire(k)).pack(anchor="w", pady=1)
         ttk.Label(d, text="Décor de ma flaque", style="Gras.TLabel").pack(anchor="w")
-        for cle, dd in sorted(DECORS.items(), key=lambda x: x[1]["niveau"]):
+        for cle, dd in DECORS.items():
             v = tk.BooleanVar(value=cle in vie.d["decor"])
             self.vars["d_" + cle] = v
-            ok = n >= dd["niveau"]
-            ttk.Checkbutton(d, text=dd["nom"] if ok else f"{dd['nom']} (niveau {dd['niveau']})", variable=v,
-                            state="normal" if ok else "disabled",
+            ttk.Checkbutton(d, text=dd["nom"], variable=v,
                             command=lambda k=cle: self.decor(k)).pack(anchor="w", pady=1)
         self.rafraichir()
 
@@ -559,8 +548,7 @@ class FenetreGardeRobe(Panneau):
     def accessoire(self, cle):
         if self.vars[cle].get():
             self.vie.porter(cle)
-            self.app.annoncer(random.choice(["Ça me va bien, non ?", "Trop la classe !", "Je me sens élégante."]),
-                              3)
+            self.app.annoncer(phrase("garde_robe"), 3)
         else:
             self.vie.enlever(ACCESSOIRES[cle]["place"])
         self.rafraichir()

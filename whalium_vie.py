@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-La vie de Whalium : humeur, modes, voix, musique, expérience et niveaux, journée,
+La vie de Whalium : humeur, modes, voix, musique, garde-robe, journée,
 réactions au PC (jeux en plein écran, musique, fenêtre active) et contrôles de Windows.
 """
 
@@ -19,6 +19,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from whalium_coeur import ACCESSOIRES, DECORS
+from whalium_dialogues import phrase
 from whalium_outils import Stockage, ordonner
 
 SANS_FENETRE = 0x08000000
@@ -221,23 +222,14 @@ def dictee():
     u32.keybd_event(0x5B, 0, 2, 0)
 
 
-# ================================================================== expérience et niveaux
-
-def seuil(niveau):
-    """Expérience totale pour atteindre ce niveau : 40, 120, 240, 400, 600..."""
-    return 20 * niveau * (niveau - 1)
-
-
-GAINS = {"caresse": 1, "tache": 10, "pomodoro": 15, "discussion": 2, "jeu": 0, "bonjour": 5, "note": 2}
-PLAFONDS = {"caresse": 20, "discussion": 20, "note": 10}       # par jour
-
+# ================================================================== la vie de la baleine
 
 class Vie:
     def __init__(self, app):
         self.app = app
         self.store = Stockage("vie.json", {
-            "xp": 0, "humeur": 70, "tenue": [], "decor": [], "mode": "normal", "caractere": "espiegle",
-            "voix": False, "voir_fenetre": False, "reactions_pc": True, "jour": "", "gains_jour": {},
+            "humeur": 70, "tenue": [], "decor": [], "mode": "normal", "caractere": "espiegle",
+            "voix": False, "voir_fenetre": False, "reactions_pc": True, "jour": "",
             "dernier_bonjour": "", "dernier_bilan": "", "meilleur_jeu": 0, "stats_jour": {}})
         self.d = self.store.lire()
         self.ecoute = Ecoute()
@@ -259,55 +251,19 @@ class Vie:
     def sauver(self):
         self.store.ecrire(self.d)
 
-    # ---------- niveaux
-    @property
-    def niveau(self):
-        n = 1
-        while self.d["xp"] >= seuil(n + 1):
-            n += 1
-        return n
-
+    # ---------- ce qu'on a fait aujourd'hui (pour le bilan du soir)
     def nouveau_jour(self):
         auj = date.today().isoformat()
         if self.d["jour"] != auj:
-            self.d["jour"], self.d["gains_jour"], self.d["stats_jour"] = auj, {}, {}
+            self.d["jour"], self.d["stats_jour"] = auj, {}
             self.sauver()
 
-    def gagner(self, raison, points=None):
+    def compter(self, raison):
         self.nouveau_jour()
-        points = GAINS.get(raison, 0) if points is None else points
-        deja = self.d["gains_jour"].get(raison, 0)
-        if raison in PLAFONDS:
-            points = max(0, min(points, PLAFONDS[raison] - deja))
-        self.d["gains_jour"][raison] = deja + points
         self.d["stats_jour"][raison] = self.d["stats_jour"].get(raison, 0) + 1
-        if points <= 0:
-            self.sauver()
-            return
-        avant = self.niveau
-        self.d["xp"] += points
         self.sauver()
-        if self.niveau > avant:
-            self.monter_niveau(self.niveau)
 
-    def debloques(self, niveau):
-        objets = [v["nom"] for v in ACCESSOIRES.values() if v["niveau"] == niveau]
-        objets += [v["nom"] for v in DECORS.values() if v["niveau"] == niveau]
-        return objets
-
-    def monter_niveau(self, n):
-        objets = self.debloques(n)
-        texte = f"Niveau {n} ! Je grandis, glou !"
-        if objets:
-            texte += "\nDébloqué : " + ", ".join(objets) + ".\nClic droit, Ma garde-robe."
-        self.app.annoncer(texte, 10)
-        self.app.inonder(silencieux=True) if n % 3 == 0 else None
-        self.humeur(+10)
-
-    def progression(self):
-        n = self.niveau
-        return n, self.d["xp"] - seuil(n), seuil(n + 1) - seuil(n)
-
+    # ---------- garde-robe (tout est disponible dès le début)
     def porter(self, nom):
         place = ACCESSOIRES[nom]["place"]
         tenue = [t for t in self.d["tenue"] if t in ACCESSOIRES and ACCESSOIRES[t]["place"] != place]
@@ -326,12 +282,10 @@ class Vie:
         self.sauver()
 
     def tenue(self):
-        n = self.niveau
-        return tuple(t for t in self.d["tenue"] if ACCESSOIRES.get(t, {}).get("niveau", 99) <= n)
+        return tuple(t for t in self.d["tenue"] if t in ACCESSOIRES)
 
     def decor(self):
-        n = self.niveau
-        return tuple(x for x in self.d["decor"] if DECORS.get(x, {}).get("niveau", 99) <= n)
+        return tuple(x for x in self.d["decor"] if x in DECORS)
 
     # ---------- humeur
     def humeur(self, delta=0):
@@ -344,7 +298,7 @@ class Vie:
         self.derniere_interaction = time.monotonic()
         self.humeur(humeur)
         if raison:
-            self.gagner(raison)
+            self.compter(raison)
 
     def expression_repos(self):
         """Expression au repos selon l'humeur et l'heure."""
@@ -381,7 +335,7 @@ class Vie:
     def bonjour(self):
         h = datetime.now().hour
         salut = "Bonjour" if 5 <= h < 18 else "Bonsoir"
-        lignes = [f"{salut} ! Contente de te revoir."]
+        lignes = [f"{salut} ! {phrase('bonjour')}"]
         ouvertes = self.taches_ouvertes()
         if ouvertes:
             urgentes = sum(1 for t, j in ouvertes if j is not None and j <= 0 or t.get("urgent"))
@@ -408,9 +362,7 @@ class Vie:
             morceaux.append(f"{faites} tâche{'s' if faites > 1 else ''} terminée{'s' if faites > 1 else ''}")
         if pomos:
             morceaux.append(f"{pomos} pomodoro{'s' if pomos > 1 else ''}")
-        n, xp, total = self.progression()
-        return (f"Bilan du jour : {' et '.join(morceaux)}. Bravo !\n"
-                f"Je suis niveau {n} ({xp}/{total} vers le suivant). Repose-toi bien ce soir.")
+        return f"Bilan du jour : {' et '.join(morceaux)}. Bravo !\n{phrase('bilan')}"
 
     # ---------- boucle (appelée à chaque image)
     def etape(self, t):
@@ -431,7 +383,6 @@ class Vie:
             if self.d["dernier_bonjour"] != auj and h >= 5:
                 self.d["dernier_bonjour"] = auj
                 self.sauver()
-                self.gagner("bonjour")
                 a.annoncer(self.bonjour(), 14)
             elif h >= 18 and self.d["dernier_bilan"] != auj:
                 texte = self.bilan()
@@ -456,8 +407,7 @@ class Vie:
             if t - self.derniere_interaction > 1800:
                 self.humeur(-4)
                 if self.d["humeur"] < 30 and self.bavardage_permis() and random.random() < 0.5:
-                    a.annoncer(random.choice(["Tu m'as un peu oubliée...", "Une petite caresse ? Glou...",
-                                              "Je m'ennuie dans ma flaque."]), 5, sauter=False)
+                    a.annoncer(phrase("solitude"), 5, sauter=False)
 
         if self.d.get("reactions_pc", True) and t > self.prochain_pc:
             self.prochain_pc = t + 2
@@ -475,24 +425,18 @@ class Vie:
                              daemon=True).start()
 
     # Petites habitudes de la journée : une fois par jour chacune, si je peux parler.
-    ROUTINE = [
-        ("midi", 12, 14, ["C'est l'heure de manger ! Moi, ce sera du krill.",
-                          "Pause déjeuner ? Ton cerveau a besoin de carburant."]),
-        ("gouter", 16, 17, ["L'heure du goûter ! Un verre d'eau aussi, ça compte."]),
-        ("nuit", 23, 24, ["Il se fait tard... Tu devrais penser à dormir.",
-                          "Il est plus de 23 h. Même les baleines dorment, tu sais."]),
-    ]
+    ROUTINE = [("midi", 12, 14), ("gouter", 16, 17), ("nuit", 23, 24)]
 
     def routine(self, maintenant):
         if not self.bavardage_permis() or self.mode == "discret":
             return
         faites = self.d.setdefault("routine", {})
         auj = maintenant.date().isoformat()
-        for cle, debut, fin, phrases in self.ROUTINE:
+        for cle, debut, fin in self.ROUTINE:
             if debut <= maintenant.hour < fin and faites.get(cle) != auj:
                 faites[cle] = auj
                 self.sauver()
-                self.app.annoncer(random.choice(phrases), 6, sauter=cle != "nuit")
+                self.app.annoncer(phrase(cle), 6, sauter=cle != "nuit")
                 if cle == "nuit":
                     self.app.dormir()
                 return
@@ -505,7 +449,7 @@ class Vie:
                 derniere = self.applis_vues.get(cle, -1e9)
                 if time.monotonic() - derniere > 3 * 3600:
                     self.applis_vues[cle] = time.monotonic()
-                    self.app.annoncer(random.choice(phrases), 6, sauter=False)
+                    self.app.annoncer(phrase("appli_" + cle), 6, sauter=False)
                 return
 
     def sur_musique(self, info):
@@ -521,11 +465,7 @@ class Vie:
             if nouveau and self.bavardage_permis() and (avant is None or random.random() < 0.3):
                 artiste = info.get("artiste") or ""
                 court = titre if len(titre) < 50 else titre[:47] + "..."
-                self.app.annoncer(random.choice([
-                    f"Oh, « {court} » ! Je danse.",
-                    f"J'adore ce morceau{' de ' + artiste if artiste and len(artiste) < 30 else ''} !",
-                    "De la musique ! Mes nageoires bougent toutes seules.",
-                ]), 4, sauter=False)
+                self.app.annoncer(phrase("musique", titre=court, artiste=artiste), 4, sauter=False)
 
     def contexte_pc(self):
         """Ce que le cerveau peut savoir de l'instant (seulement si on l'a autorisé)."""

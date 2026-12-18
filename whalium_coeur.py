@@ -166,34 +166,34 @@ POSES = {
               (11, 21): "B", (11, 20): "K"},
 }
 
-# Accessoires (débloqués avec les niveaux). « place » : un seul accessoire par place.
+# Accessoires de la garde-robe. « place » : un seul accessoire par place.
 ACCESSOIRES = {
-    "bonnet": {"nom": "Bonnet rouge", "niveau": 2, "place": "tete", "pixels": {
+    "bonnet": {"nom": "Bonnet rouge", "place": "tete", "pixels": {
         **{(5, c): "T" for c in range(15, 21)}, **{(4, c): "R" for c in range(15, 21)},
         **{(3, c): "R" for c in range(16, 20)}, (2, 17): "T", (2, 18): "T"}},
-    "lunettes": {"nom": "Lunettes de soleil", "niveau": 3, "place": "visage", "pixels": {
+    "lunettes": {"nom": "Lunettes de soleil", "place": "visage", "pixels": {
         **{(8, c): "N" for c in range(18, 22)}, **{(9, c): "N" for c in range(18, 22)},
         (8, 19): "W", (8, 17): "N"}},
-    "noeud": {"nom": "Nœud papillon", "niveau": 4, "place": "cou", "pixels": {
+    "noeud": {"nom": "Nœud papillon", "place": "cou", "pixels": {
         (11, 14): "R", (12, 14): "R", (13, 14): "R", (12, 15): "R", (12, 16): "M",
         (12, 17): "R", (11, 18): "R", (12, 18): "R", (13, 18): "R"}},
-    "pirate": {"nom": "Chapeau de pirate", "niveau": 5, "place": "tete", "pixels": {
+    "pirate": {"nom": "Chapeau de pirate", "place": "tete", "pixels": {
         **{(5, c): "N" for c in range(14, 22)}, **{(4, c): "N" for c in range(15, 21)},
         **{(3, c): "N" for c in range(16, 20)}, (4, 17): "W", (4, 18): "W"}},
-    "couronne": {"nom": "Couronne", "niveau": 7, "place": "tete", "pixels": {
+    "couronne": {"nom": "Couronne", "place": "tete", "pixels": {
         **{(5, c): "U" for c in range(15, 21)}, (4, 15): "U", (4, 17): "R", (4, 18): "U", (4, 20): "U",
         (3, 15): "U", (3, 18): "U", (3, 20): "U", (4, 16): "U", (4, 19): "U"}},
 }
 
-# Décor de la flaque (débloqué aussi avec les niveaux). Les lignes 15 à 19 sont l'eau.
+# Décor de la flaque. Les lignes 15 à 19 sont l'eau.
 DECORS = {
-    "algue": {"nom": "Algues", "niveau": 2, "pixels": {
+    "algue": {"nom": "Algues", "pixels": {
         (17, 2): "V", (16, 2): "V", (15, 1): "V", (14, 2): "V", (13, 1): "V", (12, 1): "V",
         (16, 3): "V", (15, 3): "V"}},
-    "etoile": {"nom": "Étoile de mer", "niveau": 4, "pixels": {
+    "etoile": {"nom": "Étoile de mer", "pixels": {
         (18, 19): "O", (18, 18): "O", (18, 20): "O", (17, 19): "O", (19, 19): "O"}},
-    "poisson": {"nom": "Un poisson ami", "niveau": 6, "pixels": None},     # il nage (voir construire)
-    "coffre": {"nom": "Coffre au trésor", "niveau": 8, "pixels": {
+    "poisson": {"nom": "Un poisson ami", "pixels": None},     # il nage (voir construire)
+    "coffre": {"nom": "Coffre au trésor", "pixels": {
         **{(17, c): "M" for c in range(14, 18)}, **{(18, c): "M" for c in range(14, 18)},
         **{(16, c): "U" for c in range(14, 18)}, (17, 16): "U"}},
 }
