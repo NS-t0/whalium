@@ -30,7 +30,7 @@ Les données de chaque personne (tâches, notes, réglages) restent sur son PC, 
 ## Publier une nouvelle version
 
 ```powershell
-.\publier_version.ps1 -Version 1.1.0 -Notes "Ce qui change"
+powershell -ExecutionPolicy Bypass -File .\publier_version.ps1 -Version 1.1.0 -Notes "Ce qui change"
 ```
 
 Le script fabrique `Whalium.exe`, l'envoie sur GitHub avec son empreinte SHA-256,
